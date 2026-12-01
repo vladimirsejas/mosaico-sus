@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.7.2
+- Validação com dados reais que roda sem internet e no CI: a tábua de vida reproduz os indicadores publicados pelo EXPVIDA para as 27 UFs e o Brasil, 6 períodos (2000-2024), homens e mulheres (2.016 comparações, diferença máxima igual ao arredondamento do arquivo).
+- Incluídos em tests/ os agregados do EXPVIDA usados nessa validação (óbitos e pessoas-ano por idade; nenhum registro individual).
+
 ## 0.7.1
 - Download do DATASUS com até quatro tentativas, novas conexões FTP e espera progressiva em falhas de rede; erro 550 continua indicando arquivo ausente sem repetição.
 - Testes offline para sucesso após falhas, esgotamento das tentativas e arquivo inexistente.
