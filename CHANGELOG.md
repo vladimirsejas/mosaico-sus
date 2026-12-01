@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.5.0
+- Supressão de indicadores de territórios abaixo dos limites de óbitos ou população.
+- Registro explícito do motivo da supressão.
+
 ## 0.4.0
 - Componentes l, L e T disponíveis nas tábuas de vida.
 - Decomposição exata da diferença de e0 por faixa etária.
