@@ -15,6 +15,8 @@ PERIODOS = {
     "2022-2024": (2022, 2023, 2024),
 }
 LIMITE_INSTAVEL = 100
+SIMULACOES = 200
+SEMENTE = 20261124
 
 
 def _somar(destino, origem):
@@ -108,7 +110,7 @@ def agregar(contagens, populacao, cadmun, nivel):
             t = tabua_de_vida(d, py, sexo)
             if t is not None:
                 linha.update(t)
-                ic = intervalo_e0(d, py, sexo, simulacoes=200, semente=20261124)
+                ic = intervalo_e0(d, py, sexo, simulacoes=SIMULACOES, semente=SEMENTE)
                 if ic is not None:
                     linha["e0_ic_inf"] = ic["inferior"]
                     linha["e0_ic_sup"] = ic["superior"]

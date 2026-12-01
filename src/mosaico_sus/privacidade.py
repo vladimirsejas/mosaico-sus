@@ -1,7 +1,10 @@
 """Supressão de indicadores de unidades territoriais pequenas."""
 
+MINIMO_OBITOS = 100
+MINIMO_POPULACAO = 1000
 
-def suprimir(resultados, minimo_obitos=100, minimo_populacao=1000):
+
+def suprimir(resultados, minimo_obitos=MINIMO_OBITOS, minimo_populacao=MINIMO_POPULACAO):
     """Oculta indicadores quando óbitos ou população ficam abaixo dos limites.
 
     A linha é copiada. Os campos de identificação e as contagens são mantidos

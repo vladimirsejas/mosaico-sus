@@ -7,13 +7,13 @@ import warnings
 from pathlib import Path
 
 from .datasus import (
-    CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, baixar, contar_obitos,
+    CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, SERVIDOR, baixar, contar_obitos,
     dbc_para_dbf, ler_cadmun, ler_populacao,
 )
 from .cobertura import verificar_cobertura
 from .causas import filtrar_por_causa, intervalo_da_causa
-from .privacidade import suprimir
-from .territorio import agregar
+from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO, suprimir
+from .territorio import SEMENTE, SIMULACOES, agregar
 
 COD_UF = {
     "RO": "11", "AC": "12", "AM": "13", "RR": "14", "PA": "15", "AP": "16", "TO": "17",
@@ -110,3 +110,30 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     linhas = suprimir(linhas)
     campos_ocultos = {"l", "L", "T"}
     return [{k: v for k, v in linha.items() if k not in campos_ocultos} for linha in linhas]
+
+
+def procedencia(ufs, anos, nivel, sexo=None, causa=None):
+    """Descreve de onde vieram os dados e com quais parâmetros foram calculados.
+
+    Não baixa nada. Aceita os mesmos argumentos de expectativa_de_vida.
+    """
+    if isinstance(ufs, str):
+        ufs = [ufs]
+    return {
+        "fontes": {
+            "SIM": {"servidor": SERVIDOR, "caminho": CAMINHO_SIM,
+                    "campos": ["SEXO", "IDADE", "CODMUNRES"] + (["CAUSABAS"] if causa else [])},
+            "POPSVS": {"servidor": SERVIDOR, "caminho": CAMINHO_POP,
+                       "campos": ["COD_MUN", "SEXO", "IDADE", "POP"]},
+            "CADMUN": {"servidor": SERVIDOR, "caminho": CAMINHO_CADMUN,
+                       "campos": ["MUNCOD", "UFCOD", "MICROCOD"]},
+        },
+        "anos": list(_anos(anos)),
+        "ufs": [str(uf).upper() for uf in ufs],
+        "nivel": nivel,
+        "sexo": sexo,
+        "causa": causa,
+        "supressao": {"minimo_obitos": MINIMO_OBITOS, "minimo_populacao": MINIMO_POPULACAO},
+        "simulacoes": SIMULACOES,
+        "semente": SEMENTE,
+    }
