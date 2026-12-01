@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.4.0
+- Componentes l, L e T disponíveis nas tábuas de vida.
+- Decomposição exata da diferença de e0 por faixa etária.
+
 ## 0.3.0
 - Agregação por município, microrregião, UF e Brasil.
 - Soma de óbitos e pessoas-ano em períodos históricos.
