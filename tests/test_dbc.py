@@ -2,12 +2,14 @@ import struct
 
 
 def dbf_minimo(campos, registros):
-    """Monta um DBF pequeno sem depender de arquivos externos."""
+    """Monta um DBF pequeno em memória para os testes."""
     descritores = b""
     for nome, tipo, tamanho in campos:
         descritores += nome.encode("ascii").ljust(11, b"\0")
-        descritores += bytes(4) + tipo.encode("ascii") + bytes(4)
-        descritores += bytes([tamanho, 0]) + bytes(14)
+        descritores += tipo.encode("ascii")
+        descritores += bytes(4)
+        descritores += bytes([tamanho, 0])
+        descritores += bytes(14)
     tam_cab = 32 + len(descritores) + 1
     tam_reg = 1 + sum(c[2] for c in campos)
     corpo = b"".join(

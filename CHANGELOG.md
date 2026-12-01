@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.7.0
+- Documentação completa de instalação, dados, método e limites de interpretação.
+- Implementação da fórmula clássica de decomposição de Arriaga (1984), com efeitos diretos e indiretos mais interação.
+- Metadados de citação em CITATION.cff.
+- Rascunho de artigo no formato JOSS e referências bibliográficas.
+- Correções nos fixtures DBF dos testes e remoção de código de inventário não utilizado do módulo DBC.
+
 ## 0.6.0
 - Interface de alto nível para baixar e processar dados do SIM e POPSVS.
 - Comando de linha de comando e exemplo para o Acre.

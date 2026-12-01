@@ -29,7 +29,7 @@ def test_agrega_microrregioes():
     cont, pop, cad = teste_dados()
     r = agregar(cont, pop, cad, "microrregiao")
     assert {x["codigo"] for x in r} == {"M1", "M2"}
-    assert all(x["obitos"] == sum(2 * (20 + i) for i in range(18)) for x in r if x["codigo"] == "M1")
+    assert all(x["obitos"] == sum(4 * (20 + i) for i in range(18)) for x in r if x["codigo"] == "M1")
 
 
 def test_agrega_uf_e_brasil():

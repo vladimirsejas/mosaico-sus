@@ -31,8 +31,8 @@ def test_ler_populacao_zip():
         [("120001", "1", "000", "00100"), ("120001", "1", "001", "00080")],
     )
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as z:
-        z.writestr("pop.dbf", dbf)
+    with zipfile.ZipFile(buffer, "w") as arquivo:
+        arquivo.writestr("pop.dbf", dbf)
     pop = ler_populacao(buffer.getvalue())
     assert pop[("120001", "1")][0] == 100
     assert pop[("120001", "1")][1] == 80

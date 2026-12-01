@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using this metadata."
+type: software
+title: "Mosaico SUS"
+version: 0.7.0
+repository-code: "https://github.com/vladimirsejas/mosaico-sus"
+license: MIT
+authors:
+  - name: "vladimirsejas"
+    orcid: "https://orcid.org/0009-0001-6473-1879"

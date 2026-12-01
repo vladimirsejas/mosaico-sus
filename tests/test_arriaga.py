@@ -1,6 +1,6 @@
 import pytest
 
-from mosaico_sus.idades import NG
+from mosaico_sus.idades import NG, ROTULOS
 from mosaico_sus.tabua import tabua_de_vida
 from mosaico_sus.arriaga import decompor
 
@@ -18,6 +18,7 @@ def test_contribuicoes_somam_diferenca_e0():
     b = tabua_de_vida(db, pb, "1")
     partes = decompor(a, b)
     assert sum(x["contribuicao"] for x in partes) == pytest.approx(b["e0"] - a["e0"], abs=1e-9)
+    assert [x["faixa"] for x in partes] == ROTULOS
 
 
 def test_tabua_igual_da_zero():

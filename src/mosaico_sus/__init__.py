@@ -4,7 +4,7 @@ from .idades import INICIO, LARG, NG, ROTULOS, grupo_da_idade
 from .tabua import tabua_de_vida
 from .incerteza import intervalo_95, intervalo_e0, sortear_poisson
 
-__version__ = "0.1.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "INICIO", "LARG", "NG", "ROTULOS", "grupo_da_idade",
