@@ -59,6 +59,78 @@ As faixas etárias e as fórmulas da tábua de vida abreviada foram portadas do 
 
 Unidades territoriais abaixo dos limites configurados de óbitos ou população têm seus indicadores suprimidos. Unidades com menos de 100 óbitos por sexo e período são marcadas como instáveis.
 
+## O que o código faz por dentro
+
+### Download e cache
+
+Os arquivos são baixados do FTP `ftp.datasus.gov.br` pela função `baixar` (`datasus.py`). Se a conexão falhar, ela tenta de novo até 4 vezes, abrindo uma conexão nova a cada tentativa e esperando um pouco mais entre elas (5 s, 10 s, 15 s). Se o arquivo não existir no servidor (erro 550), devolve `None` na hora, sem repetir. Depois das 4 falhas, levanta um erro.
+
+Em `expectativa.py`, cada arquivo baixado é gravado no cache, por padrão a pasta `mosaico_sus_cache` dentro do diretório temporário do sistema. Você pode escolher outra pasta com o argumento `pasta_cache`. Se o arquivo já está lá, ele é lido do disco e não é baixado de novo.
+
+### Leitura de DBC e DBF sem dependências
+
+Os arquivos do DATASUS vêm em DBC, que é um DBF comprimido. O módulo `dbc.py` descomprime esse formato com código próprio (`dbc_para_dbf`) e lê a estrutura do DBF (`ler_dbf`). Só usa a biblioteca padrão do Python.
+
+### Fontes e campos usados (`datasus.py`)
+
+| Fonte | Campos lidos |
+|---|---|
+| SIM (óbitos) | `SEXO`, `IDADE`, `CODMUNRES` |
+| POPSVS (população, em ZIP) | `COD_MUN`, `SEXO`, `IDADE`, `POP` |
+| CADMUN (cadastro) | `MUNCOD`, `UFCOD`, `MICROCOD` |
+
+No SIM, são ignorados os óbitos com sexo diferente de 1 ou 2, com idade ignorada ou inválida e com município de residência inválido. Esses casos são contados à parte, e nenhum registro individual é guardado.
+
+### Indicadores da tábua de vida (`tabua.py`)
+
+A função `tabua_de_vida(obitos, pessoas_ano, sexo)` recebe listas com 18 grupos etários e devolve:
+
+- `e0`: expectativa de vida ao nascer;
+- `e0_80`: expectativa de vida ao nascer limitada aos 80 anos;
+- `e15`, `e40`, `e60`: expectativa de vida aos 15, 40 e 60 anos;
+- `q0`: probabilidade de morrer antes de 1 ano;
+- `q1_4`: probabilidade de morrer entre 1 e 4 anos;
+- `q15_60`: probabilidade de morrer entre 15 e 60 anos.
+
+Também devolve as colunas `l`, `L` e `T` da tábua. Se algum grupo tiver população zero, o resultado é `None`.
+
+### Períodos prontos (`territorio.py`)
+
+Quando as tabelas têm ano, os resultados são calculados para estes períodos, desde que haja dados de algum ano deles:
+
+`2000-2004`, `2005-2009`, `2010-2014`, `2015-2019`, `2020-2021 pandemia` e `2022-2024`.
+
+A função `agregar()` também aceita tabelas **sem ano**: nesse caso, tudo é somado em um único período chamado `periodo_total`.
+
+### Incerteza
+
+Em `incerteza.py`, o intervalo de 95% de `e0` vem de uma simulação: os óbitos de cada faixa são sorteados de uma distribuição de Poisson e a tábua é recalculada. O padrão é 200 simulações com semente fixa (`20261124`), então o mesmo dado sempre dá o mesmo intervalo. É o que `agregar()` usa. O intervalo é guardado em `e0_ic_inf` e `e0_ic_sup`.
+
+### Supressão de áreas pequenas (`privacidade.py`)
+
+A função `suprimir` troca os indicadores por `None` quando a área tem menos de 100 óbitos (`minimo_obitos`) ou menos de 1000 pessoas-ano (`minimo_populacao`). O campo `suprimido_por` diz o motivo: `obitos`, `populacao` ou `obitos+populacao`. Fica vazio quando nada foi suprimido. A função `expectativa_de_vida` aplica essa supressão com os limites padrão.
+
+### Decomposição de Arriaga
+
+`decompor(tabua_a, tabua_b)` (`arriaga.py`) divide a diferença de `e0` entre duas tábuas em contribuições de cada faixa etária. A tábua A é a referência e a B é a comparação. A soma das contribuições é igual a `e0(B) - e0(A)`.
+
+```python
+from mosaico_sus import tabua_de_vida, decompor
+
+# 18 grupos etários: óbitos e pessoas-ano (dados de exemplo)
+pessoas_ano = [100000.0 * (0.9 ** i) for i in range(18)]
+obitos_a = [p * (0.001 + i * 0.001) for i, p in enumerate(pessoas_ano)]
+obitos_b = [d * 1.15 for d in obitos_a]
+
+a = tabua_de_vida(obitos_a, pessoas_ano, "1")
+b = tabua_de_vida(obitos_b, pessoas_ano, "1")
+
+for parte in decompor(a, b):
+    print(parte["faixa"], round(parte["contribuicao"], 4))
+```
+
+Cada item traz `faixa`, `direta`, `indireta_interacao` e `contribuicao`.
+
 ## Interpretação e limites
 
 Os resultados descrevem **territórios e grupos populacionais**, não indivíduos. Não devem ser interpretados como previsão da vida de uma pessoa. Comparações territoriais são ecológicas e, por si só, não demonstram relações causais.
