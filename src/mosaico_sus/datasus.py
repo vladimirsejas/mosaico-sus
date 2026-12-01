@@ -1,0 +1,132 @@
+"""Acesso e leitura agregada de arquivos públicos do DATASUS."""
+
+import ftplib
+import io
+import zipfile
+from collections import defaultdict
+
+from .dbc import dbc_para_dbf, ler_dbf
+from .idades import NG, grupo_da_idade
+
+SERVIDOR = "ftp.datasus.gov.br"
+CAMINHO_POP = "/dissemin/publicos/IBGE/POPSVS/POPSBR%02d.zip"
+CAMINHO_SIM = "/dissemin/publicos/SIM/CID10/DORES/DO%s%d.dbc"
+CAMINHO_CADMUN = "/dissemin/publicos/SIM/CID10/TABELAS/CADMUN.DBF"
+
+
+def baixar(caminho, timeout=300):
+    """Baixa um arquivo do FTP público do DATASUS e devolve seus bytes."""
+    ftp = ftplib.FTP(SERVIDOR, timeout=timeout)
+    try:
+        ftp.login()
+        ftp.set_pasv(True)
+        buffer = io.BytesIO()
+        try:
+            ftp.retrbinary("RETR " + caminho, buffer.write)
+        except ftplib.error_perm as erro:
+            if str(erro).startswith("550"):
+                return None
+            raise
+        return buffer.getvalue()
+    finally:
+        try:
+            ftp.quit()
+        except Exception:
+            ftp.close()
+
+
+def _grupo_bytes(idade_bytes):
+    """Converte a idade codificada no SIM em grupo etário."""
+    texto = idade_bytes.decode("latin-1").strip()
+    if len(texto) != 3 or not texto.isdigit() or texto[0] == "9":
+        return None
+    unidade, valor = texto[0], int(texto[1:])
+    anos = valor if unidade == "4" else (100 + valor if unidade == "5" else 0)
+    return grupo_da_idade(anos)
+
+
+def contar_obitos(dbf):
+    """Conta óbitos por município, sexo e idade sem guardar registros individuais.
+
+    Devolve (contagens, ignorados). A chave das contagens é (município, sexo,
+    grupo_etário); ignorados informa totais e motivos de exclusão.
+    """
+    n_reg, tam_cab, tam_reg, colunas = ler_dbf(dbf)
+    pos = {nome: (inicio, fim) for nome, inicio, fim in colunas}
+    obrigatorios = ("SEXO", "IDADE", "CODMUNRES")
+    if any(nome not in pos for nome in obrigatorios):
+        raise ValueError("DBF do SIM sem os campos necessários")
+    (s0, s1), (i0, i1), (m0, m1) = (pos[n] for n in obrigatorios)
+    contagens = defaultdict(int)
+    ignorados = {"total": 0, "sexo": 0, "idade": 0, "municipio": 0}
+    for indice in range(n_reg):
+        inicio = tam_cab + indice * tam_reg
+        registro = dbf[inicio:inicio + tam_reg]
+        if len(registro) < tam_reg or registro[:1] == b"*":
+            continue
+        ignorados["total"] += 1
+        sexo = registro[s0:s1].decode("latin-1").strip()
+        grupo = _grupo_bytes(registro[i0:i1])
+        municipio = registro[m0:m1].decode("latin-1").strip()[:6]
+        if sexo not in ("1", "2"):
+            ignorados["sexo"] += 1
+            continue
+        if grupo is None:
+            ignorados["idade"] += 1
+            continue
+        if len(municipio) != 6 or not municipio.isdigit() or municipio == "000000":
+            ignorados["municipio"] += 1
+            continue
+        contagens[(municipio, sexo, grupo)] += 1
+    return dict(contagens), ignorados
+
+
+def ler_populacao(zip_bytes):
+    """Lê o ZIP do POPSVS e soma população por município, sexo e faixa etária."""
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as arquivo:
+        nomes = [n for n in arquivo.namelist() if n.lower().endswith(".dbf")]
+        if not nomes:
+            raise ValueError("ZIP do POPSVS não contém DBF")
+        dados = arquivo.read(nomes[0])
+    n_reg, tam_cab, tam_reg, colunas = ler_dbf(dados)
+    pos = {nome: (inicio, fim) for nome, inicio, fim in colunas}
+    obrigatorios = ("COD_MUN", "SEXO", "IDADE", "POP")
+    if any(nome not in pos for nome in obrigatorios):
+        raise ValueError("DBF do POPSVS sem os campos necessários")
+    pop = defaultdict(lambda: [0.0] * NG)
+    for indice in range(n_reg):
+        inicio = tam_cab + indice * tam_reg
+        registro = dados[inicio:inicio + tam_reg]
+        if len(registro) < tam_reg or registro[:1] == b"*":
+            continue
+        campo = lambda nome: registro[pos[nome][0]:pos[nome][1]].decode("latin-1").strip()
+        municipio = campo("COD_MUN")[:6]
+        sexo = campo("SEXO")
+        if sexo not in ("1", "2") or not municipio.isdigit():
+            continue
+        idade = int(campo("IDADE"))
+        pessoas = float(campo("POP").replace(",", "."))
+        if pessoas < 0:
+            raise ValueError("população não pode ser negativa")
+        pop[(municipio, sexo)][grupo_da_idade(idade)] += pessoas
+    return dict(pop)
+
+
+def ler_cadmun(dbf):
+    """Lê o cadastro municipal e devolve microrregião e UF por município."""
+    n_reg, tam_cab, tam_reg, colunas = ler_dbf(dbf)
+    pos = {nome: (inicio, fim) for nome, inicio, fim in colunas}
+    obrigatorios = ("MUNCOD", "UFCOD", "MICROCOD")
+    if any(nome not in pos for nome in obrigatorios):
+        raise ValueError("DBF CADMUN sem os campos necessários")
+    cadastro = {}
+    for indice in range(n_reg):
+        inicio = tam_cab + indice * tam_reg
+        registro = dbf[inicio:inicio + tam_reg]
+        if len(registro) < tam_reg or registro[:1] == b"*":
+            continue
+        campo = lambda nome: registro[pos[nome][0]:pos[nome][1]].decode("latin-1").strip()
+        municipio = campo("MUNCOD")[:6]
+        if municipio.isdigit():
+            cadastro[municipio] = {"micro": campo("MICROCOD"), "uf": campo("UFCOD")}
+    return cadastro
