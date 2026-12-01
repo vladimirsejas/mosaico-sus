@@ -1,5 +1,7 @@
 # Mosaico SUS
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24705670.svg)](https://doi.org/10.5281/zenodo.24705670) [![testes](https://github.com/vladimirsejas/mosaico-sus/actions/workflows/testes.yml/badge.svg)](https://github.com/vladimirsejas/mosaico-sus/actions/workflows/testes.yml)
+
 Biblioteca Python de código aberto para transformar dados públicos do Sistema de Informações sobre Mortalidade (SIM) e estimativas populacionais do IBGE/POPSVS, disponibilizados pelo DATASUS, em indicadores territoriais de expectativa de vida.
 
 O pacote calcula tábuas de vida abreviadas por sexo e por município, microrregião, unidade da Federação e Brasil. Os resultados incluem expectativa de vida ao nascer e em idades selecionadas, probabilidades de morte, intervalos de confiança por simulação de Poisson e supressão de unidades pequenas.

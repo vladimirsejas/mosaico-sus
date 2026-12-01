@@ -2,7 +2,9 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using this metadata."
 type: software
 title: "Mosaico SUS"
-version: 0.7.0
+version: 0.7.2
+doi: 10.5281/zenodo.24705670
+date-released: 2026-12-01
 repository-code: "https://github.com/vladimirsejas/mosaico-sus"
 license: MIT
 authors:
