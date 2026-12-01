@@ -152,7 +152,7 @@ Atenção: a população continua sendo a de todas as pessoas. Por isso os núme
 ### Opções da linha de comando
 
 ```bash
-python -m mosaico_sus --uf AC --nivel uf --ano-inicial 2015 --ano-final 2019     --cache D:\cache_sus --causa circulatorias --saida acre.csv
+python -m mosaico_sus --uf AC --nivel uf --ano-inicial 2015 --ano-final 2019 --cache D:\cache_sus --causa circulatorias --saida acre.csv
 ```
 
 `--cache` escolhe a pasta de cache, `--ano-inicial` e `--ano-final` são uma alternativa a `--anos` (use um jeito ou o outro) e `--causa` aceita os mesmos valores do filtro acima. Os comandos antigos continuam iguais.
