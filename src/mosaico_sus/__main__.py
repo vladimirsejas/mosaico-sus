@@ -6,15 +6,32 @@ import csv
 from .expectativa import expectativa_de_vida
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Calcula indicadores territoriais de expectativa de vida.")
     parser.add_argument("--uf", nargs="+", required=True, help="Sigla ou siglas de UF")
-    parser.add_argument("--anos", required=True, help="Faixa, por exemplo 2015-2019")
+    parser.add_argument("--anos", default=None, help="Faixa, por exemplo 2015-2019")
+    parser.add_argument("--ano-inicial", type=int, default=None, help="Alternativa a --anos: primeiro ano")
+    parser.add_argument("--ano-final", type=int, default=None, help="Alternativa a --anos: último ano")
     parser.add_argument("--nivel", choices=("municipio", "microrregiao", "uf", "brasil"), required=True)
     parser.add_argument("--sexo", choices=("1", "2"), default=None)
     parser.add_argument("--saida", required=True, help="Arquivo CSV de saída")
-    args = parser.parse_args()
-    linhas = expectativa_de_vida(args.uf, args.anos, args.nivel, args.sexo)
+    parser.add_argument("--cache", default=None, help="Pasta de cache dos downloads")
+    parser.add_argument("--causa", default=None,
+                        help="Grupo de causa (neoplasias, circulatorias, respiratorias, externas) ou intervalo CID-10, como I00-I99")
+    args = parser.parse_args(argv)
+    anos = args.anos
+    if anos is None:
+        if args.ano_inicial is None or args.ano_final is None:
+            parser.error("informe --anos ou então --ano-inicial e --ano-final")
+        anos = "%d-%d" % (args.ano_inicial, args.ano_final)
+    elif args.ano_inicial is not None or args.ano_final is not None:
+        parser.error("use --anos ou --ano-inicial/--ano-final, não os dois")
+    opcoes = {}
+    if args.cache is not None:
+        opcoes["pasta_cache"] = args.cache
+    if args.causa is not None:
+        opcoes["causa"] = args.causa
+    linhas = expectativa_de_vida(args.uf, anos, args.nivel, args.sexo, **opcoes)
     if not linhas:
         raise SystemExit("Nenhum resultado calculável para os filtros informados.")
     campos = list(dict.fromkeys(chave for linha in linhas for chave in linha))
