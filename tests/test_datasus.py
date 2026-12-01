@@ -1,5 +1,5 @@
-from tests.test_dbc import dbf_minimo
-from mosaico_sus.datasus import contar_obitos, ler_cadmun
+from test_dbc import dbf_minimo
+from mosaico_sus.datasus import contar_obitos, ler_cadmun, ler_populacao
 
 
 def test_contar_obitos_agrega_e_conta_ignorados():
@@ -21,3 +21,18 @@ def test_ler_cadmun():
     cad = ler_cadmun(dbf)
     assert cad["120001"] == {"micro": "1201", "uf": "12"}
     assert cad["350010"]["uf"] == "35"
+
+
+def test_ler_populacao_zip():
+    import io
+    import zipfile
+    dbf = dbf_minimo(
+        [("COD_MUN", "C", 6), ("SEXO", "C", 1), ("IDADE", "N", 3), ("POP", "N", 8)],
+        [("120001", "1", "000", "00100"), ("120001", "1", "001", "00080")],
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as z:
+        z.writestr("pop.dbf", dbf)
+    pop = ler_populacao(buffer.getvalue())
+    assert pop[("120001", "1")][0] == 100
+    assert pop[("120001", "1")][1] == 80

@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.6.0
+- Interface de alto nível para baixar e processar dados do SIM e POPSVS.
+- Comando de linha de comando e exemplo para o Acre.
+- Validação externa do Acre 2015-2019 marcada para execução com rede.
+
 ## 0.5.0
 - Supressão de indicadores de territórios abaixo dos limites de óbitos ou população.
 - Registro explícito do motivo da supressão.

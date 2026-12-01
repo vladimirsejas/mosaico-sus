@@ -1,0 +1,90 @@
+"""Interface de alto nível para calcular indicadores territoriais do SUS."""
+
+import csv
+import os
+import tempfile
+from pathlib import Path
+
+from .datasus import (
+    CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, baixar, contar_obitos,
+    dbc_para_dbf, ler_cadmun, ler_populacao,
+)
+from .privacidade import suprimir
+from .territorio import agregar
+
+COD_UF = {
+    "RO": "11", "AC": "12", "AM": "13", "RR": "14", "PA": "15", "AP": "16", "TO": "17",
+    "MA": "21", "PI": "22", "CE": "23", "RN": "24", "PB": "25", "PE": "26", "AL": "27",
+    "SE": "28", "BA": "29", "MG": "31", "ES": "32", "RJ": "33", "SP": "35", "PR": "41",
+    "SC": "42", "RS": "43", "MS": "50", "MT": "51", "GO": "52", "DF": "53",
+}
+
+
+def _anos(valor):
+    if isinstance(valor, str):
+        partes = valor.split("-", 1)
+        if len(partes) == 2:
+            return tuple(range(int(partes[0]), int(partes[1]) + 1))
+        return (int(valor),)
+    return tuple(int(x) for x in valor)
+
+
+def _ler_cache(caminho, cache):
+    """Lê arquivo do cache ou baixa e grava fora do repositório."""
+    destino = cache / caminho.rsplit("/", 1)[-1]
+    if destino.exists():
+        return destino.read_bytes()
+    bruto = baixar(caminho)
+    if bruto is None:
+        raise RuntimeError("arquivo não encontrado no DATASUS: " + caminho)
+    destino.write_bytes(bruto)
+    return bruto
+
+
+def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None):
+    """Baixa dados públicos e devolve indicadores agregados em linhas CSV.
+
+    ufs aceita uma sigla ou uma sequência de siglas. anos aceita uma faixa
+    como "2015-2019" ou uma sequência de anos. O cache padrão fica no
+    diretório temporário do sistema, nunca dentro do repositório.
+    """
+    if isinstance(ufs, str):
+        ufs = [ufs]
+    ufs = [str(uf).upper() for uf in ufs]
+    desconhecidas = [uf for uf in ufs if uf not in COD_UF]
+    if desconhecidas:
+        raise ValueError("UF inválida: " + ", ".join(desconhecidas))
+    if sexo not in (None, "1", "2"):
+        raise ValueError("sexo deve ser None, '1' ou '2'")
+    lista_anos = _anos(anos)
+    if not lista_anos or any(a < 1979 or a > 2100 for a in lista_anos):
+        raise ValueError("faixa de anos inválida")
+    cache = Path(pasta_cache) if pasta_cache else Path(tempfile.gettempdir()) / "mosaico_sus_cache"
+    cache.mkdir(parents=True, exist_ok=True)
+
+    cadastro_dbf = _ler_cache(CAMINHO_CADMUN, cache)
+    cadastro = ler_cadmun(cadastro_dbf)
+    codigos_uf = {COD_UF[uf] for uf in ufs}
+    municipios = {mun for mun, item in cadastro.items() if item.get("uf") in codigos_uf}
+
+    contagens = {}
+    populacao = {}
+    for ano in lista_anos:
+        bruto_pop = _ler_cache(CAMINHO_POP % (ano % 100), cache)
+        pop_ano = ler_populacao(bruto_pop)
+        for (municipio, sx), grupos in pop_ano.items():
+            if municipio in municipios and (sexo is None or sx == sexo):
+                populacao[(ano, municipio, sx)] = grupos
+        for uf in ufs:
+            caminho = CAMINHO_SIM % (uf, ano)
+            bruto_sim = _ler_cache(caminho, cache)
+            dbf = dbc_para_dbf(bruto_sim)
+            cont_ano, _ = contar_obitos(dbf)
+            for (municipio, sx, grupo), total in cont_ano.items():
+                if municipio in municipios and (sexo is None or sx == sexo):
+                    contagens[(ano, municipio, sx, grupo)] = total
+
+    linhas = agregar(contagens, populacao, cadastro, nivel)
+    linhas = suprimir(linhas)
+    campos_ocultos = {"l", "L", "T"}
+    return [{k: v for k, v in linha.items() if k not in campos_ocultos} for linha in linhas]
