@@ -3,12 +3,14 @@
 import csv
 import os
 import tempfile
+import warnings
 from pathlib import Path
 
 from .datasus import (
     CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, baixar, contar_obitos,
     dbc_para_dbf, ler_cadmun, ler_populacao,
 )
+from .cobertura import verificar_cobertura
 from .causas import filtrar_por_causa, intervalo_da_causa
 from .privacidade import suprimir
 from .territorio import agregar
@@ -76,9 +78,13 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
 
     contagens = {}
     populacao = {}
+    com_obitos = {}
+    com_populacao = {}
     for ano in lista_anos:
         bruto_pop = _ler_cache(CAMINHO_POP % (ano % 100), cache)
         pop_ano = ler_populacao(bruto_pop)
+        com_populacao[ano] = {m for (m, _) in pop_ano if m in municipios}
+        com_obitos[ano] = set()
         for (municipio, sx), grupos in pop_ano.items():
             if municipio in municipios and (sexo is None or sx == sexo):
                 populacao[(ano, municipio, sx)] = grupos
@@ -88,12 +94,17 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
             dbf = dbc_para_dbf(bruto_sim)
             if causa is None:
                 cont_ano, _ = contar_obitos(dbf)
+                com_obitos[ano] |= {k[0] for k in cont_ano if k[0] in municipios}
             else:
                 cont_ano, _ = contar_obitos(dbf, preservar_causa=True)
+                com_obitos[ano] |= {k[0] for k in cont_ano if k[0] in municipios}
                 cont_ano = filtrar_por_causa(cont_ano, causa)
             for (municipio, sx, grupo), total in cont_ano.items():
                 if municipio in municipios and (sexo is None or sx == sexo):
                     contagens[(ano, municipio, sx, grupo)] = total
+
+    for aviso in verificar_cobertura(lista_anos, len(municipios), com_obitos, com_populacao):
+        warnings.warn("cobertura: " + aviso, UserWarning, stacklevel=2)
 
     linhas = agregar(contagens, populacao, cadastro, nivel)
     linhas = suprimir(linhas)
