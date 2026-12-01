@@ -3,14 +3,17 @@
 import csv
 import os
 import tempfile
+import warnings
 from pathlib import Path
 
 from .datasus import (
-    CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, baixar, contar_obitos,
+    CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, SERVIDOR, baixar, contar_obitos,
     dbc_para_dbf, ler_cadmun, ler_populacao,
 )
-from .privacidade import suprimir
-from .territorio import agregar
+from .cobertura import verificar_cobertura
+from .causas import filtrar_por_causa, intervalo_da_causa
+from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO, suprimir
+from .territorio import SEMENTE, SIMULACOES, agregar
 
 COD_UF = {
     "RO": "11", "AC": "12", "AM": "13", "RR": "14", "PA": "15", "AP": "16", "TO": "17",
@@ -41,12 +44,16 @@ def _ler_cache(caminho, cache):
     return bruto
 
 
-def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None):
+def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None):
     """Baixa dados públicos e devolve indicadores agregados em linhas CSV.
 
     ufs aceita uma sigla ou uma sequência de siglas. anos aceita uma faixa
     como "2015-2019" ou uma sequência de anos. O cache padrão fica no
     diretório temporário do sistema, nunca dentro do repositório.
+
+    causa (opcional) restringe os óbitos a um grupo de causa da CID-10: um
+    nome de causas.CAUSAS ou um intervalo como "I00-I99". Sem ela, todas as
+    causas entram, como sempre.
     """
     if isinstance(ufs, str):
         ufs = [ufs]
@@ -56,6 +63,8 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None):
         raise ValueError("UF inválida: " + ", ".join(desconhecidas))
     if sexo not in (None, "1", "2"):
         raise ValueError("sexo deve ser None, '1' ou '2'")
+    if causa is not None:
+        intervalo_da_causa(causa)
     lista_anos = _anos(anos)
     if not lista_anos or any(a < 1979 or a > 2100 for a in lista_anos):
         raise ValueError("faixa de anos inválida")
@@ -69,9 +78,13 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None):
 
     contagens = {}
     populacao = {}
+    com_obitos = {}
+    com_populacao = {}
     for ano in lista_anos:
         bruto_pop = _ler_cache(CAMINHO_POP % (ano % 100), cache)
         pop_ano = ler_populacao(bruto_pop)
+        com_populacao[ano] = {m for (m, _) in pop_ano if m in municipios}
+        com_obitos[ano] = set()
         for (municipio, sx), grupos in pop_ano.items():
             if municipio in municipios and (sexo is None or sx == sexo):
                 populacao[(ano, municipio, sx)] = grupos
@@ -79,12 +92,48 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None):
             caminho = CAMINHO_SIM % (uf, ano)
             bruto_sim = _ler_cache(caminho, cache)
             dbf = dbc_para_dbf(bruto_sim)
-            cont_ano, _ = contar_obitos(dbf)
+            if causa is None:
+                cont_ano, _ = contar_obitos(dbf)
+                com_obitos[ano] |= {k[0] for k in cont_ano if k[0] in municipios}
+            else:
+                cont_ano, _ = contar_obitos(dbf, preservar_causa=True)
+                com_obitos[ano] |= {k[0] for k in cont_ano if k[0] in municipios}
+                cont_ano = filtrar_por_causa(cont_ano, causa)
             for (municipio, sx, grupo), total in cont_ano.items():
                 if municipio in municipios and (sexo is None or sx == sexo):
                     contagens[(ano, municipio, sx, grupo)] = total
+
+    for aviso in verificar_cobertura(lista_anos, len(municipios), com_obitos, com_populacao):
+        warnings.warn("cobertura: " + aviso, UserWarning, stacklevel=2)
 
     linhas = agregar(contagens, populacao, cadastro, nivel)
     linhas = suprimir(linhas)
     campos_ocultos = {"l", "L", "T"}
     return [{k: v for k, v in linha.items() if k not in campos_ocultos} for linha in linhas]
+
+
+def procedencia(ufs, anos, nivel, sexo=None, causa=None):
+    """Descreve de onde vieram os dados e com quais parâmetros foram calculados.
+
+    Não baixa nada. Aceita os mesmos argumentos de expectativa_de_vida.
+    """
+    if isinstance(ufs, str):
+        ufs = [ufs]
+    return {
+        "fontes": {
+            "SIM": {"servidor": SERVIDOR, "caminho": CAMINHO_SIM,
+                    "campos": ["SEXO", "IDADE", "CODMUNRES"] + (["CAUSABAS"] if causa else [])},
+            "POPSVS": {"servidor": SERVIDOR, "caminho": CAMINHO_POP,
+                       "campos": ["COD_MUN", "SEXO", "IDADE", "POP"]},
+            "CADMUN": {"servidor": SERVIDOR, "caminho": CAMINHO_CADMUN,
+                       "campos": ["MUNCOD", "UFCOD", "MICROCOD"]},
+        },
+        "anos": list(_anos(anos)),
+        "ufs": [str(uf).upper() for uf in ufs],
+        "nivel": nivel,
+        "sexo": sexo,
+        "causa": causa,
+        "supressao": {"minimo_obitos": MINIMO_OBITOS, "minimo_populacao": MINIMO_POPULACAO},
+        "simulacoes": SIMULACOES,
+        "semente": SEMENTE,
+    }
