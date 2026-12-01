@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.3.0
+- Agregação por município, microrregião, UF e Brasil.
+- Soma de óbitos e pessoas-ano em períodos históricos.
+- Marcação de unidades com menos de 100 óbitos por sexo e período.
+
 ## 0.2.0
 - Leitura de arquivos DBC e DBF do SIM.
 - Leitura de população do POPSVS e cadastro municipal.
