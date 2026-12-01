@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from mosaico_sus import __main__ as cli
@@ -43,3 +45,13 @@ def test_anos_obrigatorio_de_algum_jeito(chamadas, tmp_path):
     with pytest.raises(SystemExit):
         cli.main(BASE + ["--anos", "2015", "--ano-inicial", "2015", "--ano-final", "2016",
                          "--saida", str(tmp_path / "a.csv")])
+
+
+def test_json_nao_altera_csv(chamadas, tmp_path):
+    so_csv = tmp_path / "so.csv"
+    com_json = tmp_path / "com.csv"
+    saida_json = tmp_path / "r.json"
+    cli.main(BASE + ["--anos", "2015", "--saida", str(so_csv)])
+    cli.main(BASE + ["--anos", "2015", "--saida", str(com_json), "--json", str(saida_json)])
+    assert so_csv.read_bytes() == com_json.read_bytes()
+    assert json.loads(saida_json.read_text(encoding="utf-8")) == LINHAS

@@ -3,6 +3,7 @@
 import argparse
 import csv
 
+from .exportacao import exportar_json
 from .expectativa import expectativa_de_vida
 
 
@@ -18,6 +19,7 @@ def main(argv=None):
     parser.add_argument("--cache", default=None, help="Pasta de cache dos downloads")
     parser.add_argument("--causa", default=None,
                         help="Grupo de causa (neoplasias, circulatorias, respiratorias, externas) ou intervalo CID-10, como I00-I99")
+    parser.add_argument("--json", default=None, help="Arquivo JSON de saída adicional")
     args = parser.parse_args(argv)
     anos = args.anos
     if anos is None:
@@ -40,6 +42,9 @@ def main(argv=None):
         escritor.writeheader()
         escritor.writerows(linhas)
     print("Arquivo gravado: " + args.saida)
+    if args.json is not None:
+        exportar_json(linhas, args.json)
+        print("Arquivo gravado: " + args.json)
 
 
 if __name__ == "__main__":
