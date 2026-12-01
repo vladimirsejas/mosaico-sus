@@ -133,6 +133,61 @@ for parte in decompor(a, b):
 
 Cada item traz `faixa`, `direta`, `indireta_interacao` e `contribuicao`.
 
+## Recursos opcionais
+
+Todos os recursos abaixo são opcionais. Sem eles, o resultado é o mesmo de antes.
+
+### Filtrar por causa de morte
+
+O pacote pode guardar a causa básica do óbito (campo `CAUSABAS` do SIM, os três primeiros caracteres do código da CID-10) e calcular os indicadores usando só os óbitos de um grupo de causa. Os grupos prontos são `neoplasias` (C00 a D48), `circulatorias` (I00 a I99), `respiratorias` (J00 a J99) e `externas` (V01 a Y98). Também vale um intervalo escrito por você, como `I20-I25`.
+
+```python
+from mosaico_sus.expectativa import expectativa_de_vida
+
+linhas = expectativa_de_vida("AC", "2015-2019", "uf", causa="circulatorias")
+```
+
+Atenção: a população continua sendo a de todas as pessoas. Por isso os números mostram o efeito daquele grupo de causa, e não a expectativa de vida real do território.
+
+### Opções da linha de comando
+
+```bash
+python -m mosaico_sus --uf AC --nivel uf --ano-inicial 2015 --ano-final 2019     --cache D:\cache_sus --causa circulatorias --saida acre.csv
+```
+
+`--cache` escolhe a pasta de cache, `--ano-inicial` e `--ano-final` são uma alternativa a `--anos` (use um jeito ou o outro) e `--causa` aceita os mesmos valores do filtro acima. Os comandos antigos continuam iguais.
+
+### Exportar para JSON
+
+```bash
+python -m mosaico_sus --uf AC --anos 2015-2019 --nivel uf --saida acre.csv --json acre.json
+```
+
+O CSV é gravado do mesmo jeito de sempre, e o JSON é um arquivo a mais. No Python, use `mosaico_sus.exportacao.exportar_json(linhas, "acre.json")`.
+
+### Avisos de cobertura
+
+Ao baixar os dados, `expectativa_de_vida` emite um aviso (`UserWarning`, que não interrompe o programa) quando um ano não tem óbitos ou população, ou quando menos da metade dos municípios esperados tem dados. Os resultados não mudam por causa disso.
+
+```python
+import warnings
+with warnings.catch_warnings(record=True) as avisos:
+    warnings.simplefilter("always")
+    linhas = expectativa_de_vida("AC", "2015-2019", "uf")
+for aviso in avisos:
+    print(aviso.message)
+```
+
+### Procedência dos dados
+
+`procedencia` devolve um dicionário com as fontes (SIM, POPSVS e CADMUN), os anos, as UFs, o nível territorial, os limites de supressão, o número de simulações e a semente. Não baixa nada.
+
+```python
+from mosaico_sus.expectativa import procedencia
+
+print(procedencia("AC", "2015-2019", "uf"))
+```
+
 ## Interpretação e limites
 
 Os resultados descrevem **territórios e grupos populacionais**, não indivíduos. Não devem ser interpretados como previsão da vida de uma pessoa. Comparações territoriais são ecológicas e, por si só, não demonstram relações causais.

@@ -5,7 +5,7 @@ from .tabua import tabua_de_vida
 from .incerteza import intervalo_95, intervalo_e0, sortear_poisson
 from .arriaga import decompor
 
-__version__ = "0.7.1"
+__version__ = "0.8.0"
 
 __all__ = [
     "INICIO", "LARG", "NG", "ROTULOS", "grupo_da_idade",

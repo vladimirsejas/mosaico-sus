@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.8.0
+- Filtro opcional por grupo de causa de morte (capítulos da CID-10 a partir de CAUSABAS), com `preservar_causa` em `contar_obitos` e o argumento `causa` em `expectativa_de_vida`.
+- Opções opcionais na linha de comando: `--cache`, `--ano-inicial`/`--ano-final` e `--causa`.
+- Exportação opcional para JSON (`--json`), sem alterar o CSV.
+- Avisos de cobertura (anos sem dados ou poucos municípios), que nunca interrompem o cálculo.
+- Função `procedencia` com fontes, parâmetros, limites de supressão, simulações e semente.
+- `decompor` (Arriaga) exportada no pacote; `__version__` alinhada ao pyproject.toml.
+
 ## 0.7.2
 - Validação com dados reais que roda sem internet e no CI: a tábua de vida reproduz os indicadores publicados pelo EXPVIDA para as 27 UFs e o Brasil, 6 períodos (2000-2024), homens e mulheres (2.016 comparações, diferença máxima igual ao arredondamento do arquivo).
 - Incluídos em tests/ os agregados do EXPVIDA usados nessa validação (óbitos e pessoas-ano por idade; nenhum registro individual).
