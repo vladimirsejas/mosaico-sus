@@ -9,6 +9,7 @@ from .datasus import (
     CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, baixar, contar_obitos,
     dbc_para_dbf, ler_cadmun, ler_populacao,
 )
+from .causas import filtrar_por_causa, intervalo_da_causa
 from .privacidade import suprimir
 from .territorio import agregar
 
@@ -41,12 +42,16 @@ def _ler_cache(caminho, cache):
     return bruto
 
 
-def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None):
+def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None):
     """Baixa dados públicos e devolve indicadores agregados em linhas CSV.
 
     ufs aceita uma sigla ou uma sequência de siglas. anos aceita uma faixa
     como "2015-2019" ou uma sequência de anos. O cache padrão fica no
     diretório temporário do sistema, nunca dentro do repositório.
+
+    causa (opcional) restringe os óbitos a um grupo de causa da CID-10: um
+    nome de causas.CAUSAS ou um intervalo como "I00-I99". Sem ela, todas as
+    causas entram, como sempre.
     """
     if isinstance(ufs, str):
         ufs = [ufs]
@@ -56,6 +61,8 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None):
         raise ValueError("UF inválida: " + ", ".join(desconhecidas))
     if sexo not in (None, "1", "2"):
         raise ValueError("sexo deve ser None, '1' ou '2'")
+    if causa is not None:
+        intervalo_da_causa(causa)
     lista_anos = _anos(anos)
     if not lista_anos or any(a < 1979 or a > 2100 for a in lista_anos):
         raise ValueError("faixa de anos inválida")
@@ -79,7 +86,11 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None):
             caminho = CAMINHO_SIM % (uf, ano)
             bruto_sim = _ler_cache(caminho, cache)
             dbf = dbc_para_dbf(bruto_sim)
-            cont_ano, _ = contar_obitos(dbf)
+            if causa is None:
+                cont_ano, _ = contar_obitos(dbf)
+            else:
+                cont_ano, _ = contar_obitos(dbf, preservar_causa=True)
+                cont_ano = filtrar_por_causa(cont_ano, causa)
             for (municipio, sx, grupo), total in cont_ano.items():
                 if municipio in municipios and (sexo is None or sx == sexo):
                     contagens[(ano, municipio, sx, grupo)] = total

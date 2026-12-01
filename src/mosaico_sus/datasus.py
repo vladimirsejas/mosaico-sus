@@ -65,11 +65,15 @@ def _grupo_bytes(idade_bytes):
     return grupo_da_idade(anos)
 
 
-def contar_obitos(dbf):
+def contar_obitos(dbf, preservar_causa=False):
     """Conta óbitos por município, sexo e idade sem guardar registros individuais.
 
     Devolve (contagens, ignorados). A chave das contagens é (município, sexo,
     grupo_etário); ignorados informa totais e motivos de exclusão.
+
+    Com preservar_causa=True, a chave passa a ser (município, sexo,
+    grupo_etário, causa), em que causa são os três primeiros caracteres de
+    CAUSABAS (categoria da CID-10). O padrão não muda o resultado.
     """
     n_reg, tam_cab, tam_reg, colunas = ler_dbf(dbf)
     pos = {nome: (inicio, fim) for nome, inicio, fim in colunas}
@@ -77,6 +81,10 @@ def contar_obitos(dbf):
     if any(nome not in pos for nome in obrigatorios):
         raise ValueError("DBF do SIM sem os campos necessários")
     (s0, s1), (i0, i1), (m0, m1) = (pos[n] for n in obrigatorios)
+    if preservar_causa:
+        if "CAUSABAS" not in pos:
+            raise ValueError("DBF do SIM sem o campo CAUSABAS")
+        c0, c1 = pos["CAUSABAS"]
     contagens = defaultdict(int)
     ignorados = {"total": 0, "sexo": 0, "idade": 0, "municipio": 0}
     for indice in range(n_reg):
@@ -97,7 +105,11 @@ def contar_obitos(dbf):
         if len(municipio) != 6 or not municipio.isdigit() or municipio == "000000":
             ignorados["municipio"] += 1
             continue
-        contagens[(municipio, sexo, grupo)] += 1
+        if preservar_causa:
+            causa = registro[c0:c1].decode("latin-1").strip().upper()[:3]
+            contagens[(municipio, sexo, grupo, causa)] += 1
+        else:
+            contagens[(municipio, sexo, grupo)] += 1
     return dict(contagens), ignorados
 
 
