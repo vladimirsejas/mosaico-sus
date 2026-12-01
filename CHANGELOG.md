@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.7.1
+- Download do DATASUS com até quatro tentativas, novas conexões FTP e espera progressiva em falhas de rede; erro 550 continua indicando arquivo ausente sem repetição.
+- Testes offline para sucesso após falhas, esgotamento das tentativas e arquivo inexistente.
+- Renomeada a fixture territorial para evitar coleta indevida pelo pytest.
+
 ## 0.7.0
 - Documentação completa de instalação, dados, método e limites de interpretação.
 - Implementação da fórmula clássica de decomposição de Arriaga (1984), com efeitos diretos e indiretos mais interação.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mosaico-sus"
-version = "0.7.0"
+version = "0.7.1"
 description = "Indicadores territoriais de saúde a partir de dados públicos do SUS"
 readme = "README.md"
 requires-python = ">=3.9"

@@ -2,6 +2,7 @@
 
 import ftplib
 import io
+import time
 import zipfile
 from collections import defaultdict
 
@@ -14,25 +15,44 @@ CAMINHO_SIM = "/dissemin/publicos/SIM/CID10/DORES/DO%s%d.dbc"
 CAMINHO_CADMUN = "/dissemin/publicos/SIM/CID10/TABELAS/CADMUN.DBF"
 
 
-def baixar(caminho, timeout=300):
-    """Baixa um arquivo do FTP público do DATASUS e devolve seus bytes."""
-    ftp = ftplib.FTP(SERVIDOR, timeout=timeout)
-    try:
-        ftp.login()
-        ftp.set_pasv(True)
-        buffer = io.BytesIO()
+def baixar(caminho, timeout=300, tentativas=4, espera_base=5):
+    """Baixa um arquivo do FTP do DATASUS, repetindo falhas transitórias.
+
+    Cada tentativa abre uma conexão FTP independente. Arquivos inexistentes
+    (erro FTP 550) retornam None imediatamente.
+    """
+    ultimo_erro = None
+    for tentativa in range(1, tentativas + 1):
+        ftp = None
         try:
+            ftp = ftplib.FTP(SERVIDOR, timeout=timeout)
+            ftp.login()
+            ftp.set_pasv(True)
+            buffer = io.BytesIO()
             ftp.retrbinary("RETR " + caminho, buffer.write)
-        except ftplib.error_perm as erro:
-            if str(erro).startswith("550"):
-                return None
-            raise
-        return buffer.getvalue()
-    finally:
-        try:
             ftp.quit()
-        except Exception:
-            ftp.close()
+            return buffer.getvalue()
+        except Exception as erro:
+            ultimo_erro = erro
+            if isinstance(erro, ftplib.error_perm) and str(erro).startswith("550"):
+                if ftp is not None:
+                    try:
+                        ftp.close()
+                    except Exception:
+                        pass
+                return None
+            if ftp is not None:
+                try:
+                    ftp.close()
+                except Exception:
+                    pass
+            if tentativa < tentativas:
+                time.sleep(espera_base * tentativa
+                )
+    raise RuntimeError(
+        "Falha ao baixar %s após %d tentativas: %s"
+        % (caminho, tentativas, ultimo_erro)
+    ) from ultimo_erro
 
 
 def _grupo_bytes(idade_bytes):
