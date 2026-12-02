@@ -57,6 +57,9 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     (tábua com a causa eliminada: taxa total menos taxa da causa, nunca
     abaixo de zero) e ganho_e0 (e0 sem a causa menos e0 total), com
     intervalos de 95%. Sem causa, nada muda.
+
+    sexo="0" soma os dois sexos e devolve uma linha por território com
+    sexo "0" (ambos); None continua devolvendo uma linha por sexo.
     """
     if isinstance(ufs, str):
         ufs = [ufs]
@@ -64,8 +67,9 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     desconhecidas = [uf for uf in ufs if uf not in COD_UF]
     if desconhecidas:
         raise ValueError("UF inválida: " + ", ".join(desconhecidas))
-    if sexo not in (None, "1", "2"):
-        raise ValueError("sexo deve ser None, '1' ou '2'")
+    if sexo not in (None, "1", "2", "0"):
+        raise ValueError("sexo deve ser None, '1', '2' ou '0' (ambos os sexos somados)")
+    filtro_sexo = None if sexo in (None, "0") else sexo
     if causa is not None:
         intervalo_da_causa(causa)
     lista_anos = _anos(anos)
@@ -90,7 +94,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
         com_populacao[ano] = {m for (m, _) in pop_ano if m in municipios}
         com_obitos[ano] = set()
         for (municipio, sx), grupos in pop_ano.items():
-            if municipio in municipios and (sexo is None or sx == sexo):
+            if municipio in municipios and (filtro_sexo is None or sx == filtro_sexo):
                 populacao[(ano, municipio, sx)] = grupos
         for uf in ufs:
             caminho = CAMINHO_SIM % (uf, ano)
@@ -107,16 +111,16 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
                 for (m, sx, g, _c), n in bruto_causa.items():
                     cont_ano[(m, sx, g)] = cont_ano.get((m, sx, g), 0) + n
                 for (municipio, sx, grupo), total in cont_causa.items():
-                    if municipio in municipios and (sexo is None or sx == sexo):
+                    if municipio in municipios and (filtro_sexo is None or sx == filtro_sexo):
                         contagens_causa[(ano, municipio, sx, grupo)] = total
             for (municipio, sx, grupo), total in cont_ano.items():
-                if municipio in municipios and (sexo is None or sx == sexo):
+                if municipio in municipios and (filtro_sexo is None or sx == filtro_sexo):
                     contagens[(ano, municipio, sx, grupo)] = total
 
     for aviso in verificar_cobertura(lista_anos, len(municipios), com_obitos, com_populacao):
         warnings.warn("cobertura: " + aviso, UserWarning, stacklevel=2)
 
-    linhas = agregar(contagens, populacao, cadastro, nivel, contagens_causa)
+    linhas = agregar(contagens, populacao, cadastro, nivel, contagens_causa, ambos_sexos=(sexo == "0"))
     linhas = suprimir(linhas)
     if causa is not None:
         for linha in linhas:

@@ -10,9 +10,14 @@ def tabua_de_vida(obitos, pessoas_ano, sexo, faixa_final=80):
     faixa_final=90 usa 20 grupos (0, 1-4, ..., 85-89, 90 e mais); nesse caso
     obitos e pessoas_ano precisam trazer 20 grupos, e a população dos grupos
     80-84, 85-89 e 90+ deve ser informada por quem chama.
+
+    sexo="0" calcula para ambos os sexos: quem chama soma os óbitos e as
+    pessoas-ano dos dois sexos, e os coeficientes de nax das faixas 0 e 1-4,
+    que são definidos por sexo, entram como a média dos coeficientes de homens
+    e mulheres (convenção deste pacote; não vem do EXPVIDA).
     """
-    if sexo not in ("1", "2"):
-        raise ValueError("sexo deve ser '1' (homens) ou '2' (mulheres)")
+    if sexo not in ("1", "2", "0"):
+        raise ValueError("sexo deve ser '1' (homens), '2' (mulheres) ou '0' (ambos)")
     if faixa_final not in FAIXAS:
         raise ValueError("faixa_final deve ser 80 ou 90")
     inicio, larg = FAIXAS[faixa_final]
@@ -41,6 +46,11 @@ def _tabua_referencia(D, PY, sexo, INICIO=INICIO, LARG=LARG):
     if sexo == "1":
         a[0] = 0.330 if m0 >= 0.107 else 0.045 + 2.684 * m0
         a[1] = 1.352 if m0 >= 0.107 else 1.651 - 2.816 * m0
+    elif sexo == "0":
+        a[0] = ((0.330 if m0 >= 0.107 else 0.045 + 2.684 * m0)
+                + (0.350 if m0 >= 0.107 else 0.053 + 2.800 * m0)) / 2.0
+        a[1] = ((1.352 if m0 >= 0.107 else 1.651 - 2.816 * m0)
+                + (1.361 if m0 >= 0.107 else 1.522 - 1.518 * m0)) / 2.0
     else:
         a[0] = 0.350 if m0 >= 0.107 else 0.053 + 2.800 * m0
         a[1] = 1.361 if m0 >= 0.107 else 1.522 - 1.518 * m0
@@ -78,3 +88,14 @@ def _tabua_referencia(D, PY, sexo, INICIO=INICIO, LARG=LARG):
         "e0": e(0), "e15": e(i15), "e40": e(i40), "e60": e(i60),
         "l": l, "L": L, "T": T,
     }
+
+
+def somar_sexos(obitos_homens, obitos_mulheres, pessoas_ano_homens, pessoas_ano_mulheres):
+    """Soma óbitos e pessoas-ano dos dois sexos, grupo a grupo.
+
+    Devolve (obitos, pessoas_ano) prontos para tabua_de_vida(..., sexo="0").
+    """
+    if len(obitos_homens) != len(obitos_mulheres) or len(pessoas_ano_homens) != len(pessoas_ano_mulheres):
+        raise ValueError("os dois sexos precisam ter o mesmo número de grupos")
+    return ([a + b for a, b in zip(obitos_homens, obitos_mulheres)],
+            [a + b for a, b in zip(pessoas_ano_homens, pessoas_ano_mulheres)])
