@@ -1,10 +1,10 @@
+# Histórico de alterações
+
 ## 0.9.0
 
-- Adiciona API `decompor_por_causa` para alocacao proporcional descritiva das contribuicoes de Arriaga por cinco grupos de causas.
-- Inclui residuo de alocacao quando a diferenca das taxas totais por idade e nula ou quase nula.
-- Mantem inalterada a funcao classica `decompor`.
-
-# Histórico de alterações
+- Adiciona API `decompor_por_causa` para alocação proporcional descritiva das contribuições de Arriaga por cinco grupos de causas.
+- Inclui resíduo de alocação quando a diferença das taxas totais por idade é nula ou quase nula.
+- Mantém inalterada a função clássica `decompor`.
 
 ## 0.8.1
 - Correção: com `causa`, o filtro dividia os óbitos da causa pela população inteira e inflava o e0 (em dado sintético, de 76,1 para 122,2 anos). Agora o cálculo usa a tábua com a causa eliminada: `e0` continua sendo o total e as linhas ganham `e0_sem_causa`, `ganho_e0`, `obitos_causa` e intervalos de 95% por simulação de Poisson.
