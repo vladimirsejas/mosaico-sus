@@ -28,16 +28,16 @@ def intervalo_95(valores):
     return (v[int(0.025 * (len(v) - 1))], v[int(0.975 * (len(v) - 1))])
 
 
-def intervalo_e0(obitos, pessoas_ano, sexo, simulacoes=200, semente=20261124):
+def intervalo_e0(obitos, pessoas_ano, sexo, simulacoes=200, semente=20261124, faixa_final=80):
     """Calcula e0 e seu intervalo de 95% por simulação dos óbitos."""
-    pontual = tabua_de_vida(obitos, pessoas_ano, sexo)
+    pontual = tabua_de_vida(obitos, pessoas_ano, sexo, faixa_final)
     if pontual is None:
         return None
     rng = random.Random(semente)
     valores = []
     for _ in range(simulacoes):
         sorteados = [sortear_poisson(x, rng) for x in obitos]
-        resultado = tabua_de_vida(sorteados, pessoas_ano, sexo)
+        resultado = tabua_de_vida(sorteados, pessoas_ano, sexo, faixa_final)
         if resultado is not None and resultado["e0"] == resultado["e0"]:
             valores.append(resultado["e0"])
     inferior, superior = intervalo_95(valores)

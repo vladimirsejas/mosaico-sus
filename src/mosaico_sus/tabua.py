@@ -1,23 +1,38 @@
 """Cálculo de tábuas de vida abreviadas."""
 
-from .idades import INICIO, LARG, NG
+from .idades import FAIXAS, INICIO, LARG
 
 
-def tabua_de_vida(obitos, pessoas_ano, sexo):
-    """Calcula indicadores e componentes da tábua de vida para um sexo."""
+def tabua_de_vida(obitos, pessoas_ano, sexo, faixa_final=80):
+    """Calcula indicadores e componentes da tábua de vida para um sexo.
+
+    faixa_final=80 (padrão) usa 18 grupos, com o último em 80 e mais.
+    faixa_final=90 usa 20 grupos (0, 1-4, ..., 85-89, 90 e mais); nesse caso
+    obitos e pessoas_ano precisam trazer 20 grupos, e a população dos grupos
+    80-84, 85-89 e 90+ deve ser informada por quem chama.
+    """
     if sexo not in ("1", "2"):
         raise ValueError("sexo deve ser '1' (homens) ou '2' (mulheres)")
+    if faixa_final not in FAIXAS:
+        raise ValueError("faixa_final deve ser 80 ou 90")
+    inicio, larg = FAIXAS[faixa_final]
     D = list(obitos)
     PY = list(pessoas_ano)
-    if len(D) != NG or len(PY) != NG:
-        raise ValueError("obitos e pessoas_ano devem ter 18 grupos")
+    if len(D) != len(inicio) or len(PY) != len(inicio):
+        raise ValueError("obitos e pessoas_ano devem ter %d grupos" % len(inicio))
     if any(p <= 0 for p in PY):
         return None
-    return _tabua_referencia(D, PY, sexo)
+    return _tabua_referencia(D, PY, sexo, inicio, larg)
 
 
-def _tabua_referencia(D, PY, sexo):
-    """Implementação matemática portada sem alterações do EXPVIDA."""
+def _tabua_referencia(D, PY, sexo, INICIO=INICIO, LARG=LARG):
+    """Implementação matemática portada sem alterações do EXPVIDA.
+
+    INICIO e LARG permitem a versão de 20 grupos (faixa final em 90 e mais),
+    com a mesma fórmula da ampliação do EXPVIDA: nax = n/2 nas faixas a partir
+    de 5 anos e faixa aberta fechada por 1/m.
+    """
+    NG = len(INICIO)
     if PY[0] <= 0 or PY[-1] <= 0 or any(p <= 0 for p in PY):
         return None
     m = [D[i] / PY[i] for i in range(NG)]
@@ -56,7 +71,7 @@ def _tabua_referencia(D, PY, sexo):
 
     i15, i40, i60 = INICIO.index(15), INICIO.index(40), INICIO.index(60)
     return {
-        "e0_80": sum(L[:-1]) / l[0],
+        "e0_80": sum(L[:INICIO.index(80)]) / l[0],
         "q0": q[0],
         "q1_4": q[1],
         "q15_60": 1.0 - l[INICIO.index(60)] / l[i15],
