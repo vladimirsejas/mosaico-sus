@@ -19,7 +19,7 @@ def main(argv=None):
     parser.add_argument("--saida", required=True, help="Arquivo CSV de saída")
     parser.add_argument("--cache", default=None, help="Pasta de cache dos downloads")
     parser.add_argument("--causa", default=None,
-                        help="Grupo de causa (neoplasias, circulatorias, respiratorias, externas) ou intervalo CID-10, como I00-I99")
+                        help="Grupo de causa (neoplasias, circulatorias, respiratorias, externas) intervalo CID-10, como I00-I99, ou prefixo de 3 a 4 caracteres, como B342")
     parser.add_argument("--json", default=None, help="Arquivo JSON de saída adicional")
     args = parser.parse_args(argv)
     anos = args.anos
