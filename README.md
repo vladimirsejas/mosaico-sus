@@ -215,3 +215,25 @@ Lembrete interno (apagar quando não for mais necessário):
 Repositório criado em 30/11/2026. Destino: submissão ao JOSS (Journal of Open Source Software) a partir de junho de 2027, depois de 6 meses de histórico público.
 Antes disso: usar a biblioteca no artigo de pesquisa (dez/2026 a jan/2027), só melhorias pequenas e seguras, e preencher autor e afiliação em paper/paper.md.
 -->
+
+
+## Decomposi??o por causa de morte
+
+A fun??o `decompor_por_causa` distribui as contribui??es por idade
+obtidas com `decompor` entre cinco grupos: neoplasias, circulat?rias,
+respirat?rias, externas e outras. As taxas devem ser fornecidas para
+os dois territ?rios e para cada uma das 18 faixas et?rias.
+
+A aloca??o ? proporcional ? diferen?a das taxas espec?ficas de cada
+causa em rela??o ? diferen?a da taxa total na mesma faixa. Quando a
+diferen?a da taxa total ? nula ou quase nula, a contribui??o ? registrada
+separadamente em `residuo_alocacao`.
+
+Trata-se de uma aloca??o proporcional descritiva, n?o de uma decomposi??o
+cl?ssica de Arriaga por causa e n?o demonstra causalidade. Causas que
+variam em sentidos opostos podem apresentar parcelas negativas ou
+superiores a 100%.
+
+A API recebe as contribui??es por idade e as taxas de mortalidade
+espec?ficas e totais dos dois territ?rios. O resultado pode ser exportado
+com `exportar_json`.

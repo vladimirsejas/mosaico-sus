@@ -1,3 +1,9 @@
+## 0.9.0
+
+- Adiciona API `decompor_por_causa` para alocacao proporcional descritiva das contribuicoes de Arriaga por cinco grupos de causas.
+- Inclui residuo de alocacao quando a diferenca das taxas totais por idade e nula ou quase nula.
+- Mantem inalterada a funcao classica `decompor`.
+
 # Histórico de alterações
 
 ## 0.8.1
