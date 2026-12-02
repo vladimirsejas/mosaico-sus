@@ -209,3 +209,9 @@ A supressão reduz a exposição de resultados instáveis em áreas pequenas, ma
 ## Licença
 
 MIT. Consulte o arquivo [LICENSE](LICENSE).
+
+<!--
+Lembrete interno (apagar quando não for mais necessário):
+Repositório criado em 30/11/2026. Destino: submissão ao JOSS (Journal of Open Source Software) a partir de junho de 2027, depois de 6 meses de histórico público.
+Antes disso: usar a biblioteca no artigo de pesquisa (dez/2026 a jan/2027), só melhorias pequenas e seguras, e preencher autor e afiliação em paper/paper.md.
+-->
