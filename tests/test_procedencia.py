@@ -19,3 +19,8 @@ def test_procedencia_com_causa_e_padroes_da_supressao_intactos():
     assert p["causa"] == "neoplasias" and "CAUSABAS" in p["fontes"]["SIM"]["campos"]
     linha = {"obitos": 99, "pessoas_ano": 5000, "e0": 70.0}
     assert suprimir([linha])[0]["suprimido_por"] == "obitos"
+
+
+def test_procedencia_explica_causa_eliminada():
+    assert "causa eliminada" in procedencia("AC", "2015", "uf", causa="externas")["metodo_causa"]
+    assert procedencia("AC", "2015", "uf")["metodo_causa"] is None

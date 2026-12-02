@@ -51,9 +51,12 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     como "2015-2019" ou uma sequência de anos. O cache padrão fica no
     diretório temporário do sistema, nunca dentro do repositório.
 
-    causa (opcional) restringe os óbitos a um grupo de causa da CID-10: um
-    nome de causas.CAUSAS ou um intervalo como "I00-I99". Sem ela, todas as
-    causas entram, como sempre.
+    causa (opcional) é um grupo de causa da CID-10: um nome de causas.CAUSAS
+    ou um intervalo como "I00-I99". Com ela, o e0 e os demais indicadores
+    continuam sendo os do total e as linhas ganham obitos_causa, e0_sem_causa
+    (tábua com a causa eliminada: taxa total menos taxa da causa, nunca
+    abaixo de zero) e ganho_e0 (e0 sem a causa menos e0 total), com
+    intervalos de 95%. Sem causa, nada muda.
     """
     if isinstance(ufs, str):
         ufs = [ufs]
@@ -77,6 +80,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     municipios = {mun for mun, item in cadastro.items() if item.get("uf") in codigos_uf}
 
     contagens = {}
+    contagens_causa = {} if causa is not None else None
     populacao = {}
     com_obitos = {}
     com_populacao = {}
@@ -96,9 +100,15 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
                 cont_ano, _ = contar_obitos(dbf)
                 com_obitos[ano] |= {k[0] for k in cont_ano if k[0] in municipios}
             else:
-                cont_ano, _ = contar_obitos(dbf, preservar_causa=True)
-                com_obitos[ano] |= {k[0] for k in cont_ano if k[0] in municipios}
-                cont_ano = filtrar_por_causa(cont_ano, causa)
+                bruto_causa, _ = contar_obitos(dbf, preservar_causa=True)
+                com_obitos[ano] |= {k[0] for k in bruto_causa if k[0] in municipios}
+                cont_causa = filtrar_por_causa(bruto_causa, causa)
+                cont_ano = {}
+                for (m, sx, g, _c), n in bruto_causa.items():
+                    cont_ano[(m, sx, g)] = cont_ano.get((m, sx, g), 0) + n
+                for (municipio, sx, grupo), total in cont_causa.items():
+                    if municipio in municipios and (sexo is None or sx == sexo):
+                        contagens_causa[(ano, municipio, sx, grupo)] = total
             for (municipio, sx, grupo), total in cont_ano.items():
                 if municipio in municipios and (sexo is None or sx == sexo):
                     contagens[(ano, municipio, sx, grupo)] = total
@@ -106,8 +116,11 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     for aviso in verificar_cobertura(lista_anos, len(municipios), com_obitos, com_populacao):
         warnings.warn("cobertura: " + aviso, UserWarning, stacklevel=2)
 
-    linhas = agregar(contagens, populacao, cadastro, nivel)
+    linhas = agregar(contagens, populacao, cadastro, nivel, contagens_causa)
     linhas = suprimir(linhas)
+    if causa is not None:
+        for linha in linhas:
+            linha["causa"] = causa
     campos_ocultos = {"l", "L", "T"}
     return [{k: v for k, v in linha.items() if k not in campos_ocultos} for linha in linhas]
 
@@ -133,6 +146,11 @@ def procedencia(ufs, anos, nivel, sexo=None, causa=None):
         "nivel": nivel,
         "sexo": sexo,
         "causa": causa,
+        "metodo_causa": (
+            "causa eliminada: em cada faixa etária, taxa total menos taxa da causa "
+            "(nunca abaixo de zero); ganho_e0 = e0 sem a causa - e0 total"
+            if causa else None
+        ),
         "supressao": {"minimo_obitos": MINIMO_OBITOS, "minimo_populacao": MINIMO_POPULACAO},
         "simulacoes": SIMULACOES,
         "semente": SEMENTE,

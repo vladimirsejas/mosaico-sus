@@ -99,6 +99,8 @@ def test_expectativa_sem_causa_igual_e_com_causa_filtra(monkeypatch, tmp_path):
     assert todas[0]["obitos"] == 5
     circ = exp.expectativa_de_vida("AC", "2015", "municipio", "1", pasta_cache=tmp_path,
                                    causa="circulatorias")
-    assert circ[0]["obitos"] == 2
+    assert circ[0]["obitos"] == 5          # total de óbitos, não só da causa
+    assert circ[0]["obitos_causa"] == 2
+    assert circ[0]["causa"] == "circulatorias"
     with pytest.raises(ValueError):
         exp.expectativa_de_vida("AC", "2015", "municipio", causa="zzz", pasta_cache=tmp_path)
