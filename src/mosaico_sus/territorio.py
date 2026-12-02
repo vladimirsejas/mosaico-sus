@@ -4,7 +4,7 @@ from collections import defaultdict
 
 from .idades import NG
 from .tabua import tabua_de_vida
-from .incerteza import intervalo_e0
+from .incerteza import intervalo_causa, intervalo_e0
 
 PERIODOS = {
     "2000-2004": (2000, 2001, 2002, 2003, 2004),
@@ -17,6 +17,10 @@ PERIODOS = {
 LIMITE_INSTAVEL = 100
 SIMULACOES = 200
 SEMENTE = 20261124
+CAMPOS_CAUSA = (
+    "e0_sem_causa", "ganho_e0", "e0_sem_causa_ic_inf", "e0_sem_causa_ic_sup",
+    "ganho_e0_ic_inf", "ganho_e0_ic_sup",
+)
 
 
 def _somar(destino, origem):
@@ -70,21 +74,29 @@ def _unidade(municipio, cadastro, nivel):
     return "BR"
 
 
-def agregar(contagens, populacao, cadmun, nivel):
+def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None):
     """Agrega óbitos e população por território e período e calcula indicadores.
 
     contagens aceita chaves (município, sexo, grupo) ou
     (ano, município, sexo, grupo). população aceita (município, sexo)
     ou (ano, município, sexo). O resultado é uma lista de dicionários.
+
+    contagens_causa (opcional) tem o mesmo formato de contagens e traz só os
+    óbitos de uma causa. Com ela, cada linha ganha obitos_causa, e0_sem_causa
+    e ganho_e0 (e0 sem a causa menos e0 total), com intervalos de 95%. Os
+    demais campos continuam sendo os do total, como sem esta opção.
     """
     if nivel not in ("municipio", "microrregiao", "uf", "brasil"):
         raise ValueError("nível territorial inválido")
     mortes, pessoas, anos, anual = _normalizar(contagens, populacao)
     periodos = _periodos_disponiveis(anos, anual)
+    if contagens_causa is not None:
+        mortes_causa = _normalizar(contagens_causa, {})[0]
     resultado = []
     for periodo, anos_periodo in periodos.items():
         d_unidade = defaultdict(lambda: [0] * NG)
         p_unidade = defaultdict(lambda: [0.0] * NG)
+        c_unidade = defaultdict(lambda: [0] * NG)
         unidades = set()
         chaves = set(mortes) | set(pessoas)
         for ano, municipio, sexo in chaves:
@@ -96,6 +108,8 @@ def agregar(contagens, populacao, cadmun, nivel):
             unidades.add((unidade, sexo))
             _somar(d_unidade[(unidade, sexo)], mortes[(ano, municipio, sexo)])
             _somar(p_unidade[(unidade, sexo)], pessoas[(ano, municipio, sexo)])
+            if contagens_causa is not None:
+                _somar(c_unidade[(unidade, sexo)], mortes_causa[(ano, municipio, sexo)])
         if nivel == "brasil":
             unidades = {("BR", sexo) for _, sexo in unidades}
         for unidade, sexo in sorted(unidades):
@@ -107,6 +121,8 @@ def agregar(contagens, populacao, cadmun, nivel):
                 "obitos": total_obitos, "pessoas_ano": sum(py),
                 "instavel": total_obitos < LIMITE_INSTAVEL,
             }
+            if contagens_causa is not None:
+                linha["obitos_causa"] = sum(c_unidade[(unidade, sexo)])
             t = tabua_de_vida(d, py, sexo)
             if t is not None:
                 linha.update(t)
@@ -114,10 +130,18 @@ def agregar(contagens, populacao, cadmun, nivel):
                 if ic is not None:
                     linha["e0_ic_inf"] = ic["inferior"]
                     linha["e0_ic_sup"] = ic["superior"]
+                if contagens_causa is not None:
+                    sc = intervalo_causa(c_unidade[(unidade, sexo)], d, py, sexo,
+                                         simulacoes=SIMULACOES, semente=SEMENTE)
+                    for campo in CAMPOS_CAUSA:
+                        linha[campo] = sc[campo] if sc is not None else None
             else:
                 for campo in ("e0", "e0_80", "e15", "e40", "e60", "q0", "q1_4", "q15_60"):
                     linha[campo] = None
                 linha["e0_ic_inf"] = None
                 linha["e0_ic_sup"] = None
+                if contagens_causa is not None:
+                    for campo in CAMPOS_CAUSA:
+                        linha[campo] = None
             resultado.append(linha)
     return resultado

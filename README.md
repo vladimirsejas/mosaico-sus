@@ -137,17 +137,27 @@ Cada item traz `faixa`, `direta`, `indireta_interacao` e `contribuicao`.
 
 Todos os recursos abaixo são opcionais. Sem eles, o resultado é o mesmo de antes.
 
-### Filtrar por causa de morte
+### Causa de morte: quanto se ganharia sem ela
 
-O pacote pode guardar a causa básica do óbito (campo `CAUSABAS` do SIM, os três primeiros caracteres do código da CID-10) e calcular os indicadores usando só os óbitos de um grupo de causa. Os grupos prontos são `neoplasias` (C00 a D48), `circulatorias` (I00 a I99), `respiratorias` (J00 a J99) e `externas` (V01 a Y98). Também vale um intervalo escrito por você, como `I20-I25`.
+O pacote guarda a causa básica do óbito (campo `CAUSABAS` do SIM, os três primeiros caracteres do código da CID-10) e calcula a tábua de vida **com a causa eliminada**. Em cada faixa etária, a taxa de mortalidade sem a causa é a taxa total menos a taxa da causa, e nunca fica abaixo de zero. Os grupos prontos são `neoplasias` (C00 a D48), `circulatorias` (I00 a I99), `respiratorias` (J00 a J99) e `externas` (V01 a Y98). Também vale um intervalo escrito por você, como `I20-I25`.
 
 ```python
 from mosaico_sus.expectativa import expectativa_de_vida
 
 linhas = expectativa_de_vida("AC", "2015-2019", "uf", causa="circulatorias")
+print(linhas[0]["e0"], linhas[0]["e0_sem_causa"], linhas[0]["ganho_e0"])
 ```
 
-Atenção: a população continua sendo a de todas as pessoas. Por isso os números mostram o efeito daquele grupo de causa, e não a expectativa de vida real do território.
+Com `causa`, o resultado traz:
+
+- `e0` e os demais indicadores: continuam sendo os do total, iguais aos de uma execução sem causa;
+- `e0_sem_causa`: expectativa de vida ao nascer se a causa deixasse de existir;
+- `ganho_e0`: `e0_sem_causa` menos `e0`, em anos;
+- `obitos_causa`: óbitos do grupo de causa (o campo `obitos` continua sendo o total);
+- intervalos de 95% por simulação de Poisson (`e0_sem_causa_ic_inf`, `e0_sem_causa_ic_sup`, `ganho_e0_ic_inf`, `ganho_e0_ic_sup`), sorteando separadamente os óbitos da causa e das outras causas;
+- `causa`: o grupo pedido.
+
+A supressão de áreas pequenas é a mesma de antes, baseada nos óbitos totais e nas pessoas-ano, e também oculta os campos novos. O ganho é uma conta hipotética, que supõe que a causa some e as outras causas não mudem.
 
 ### Opções da linha de comando
 
@@ -180,7 +190,7 @@ for aviso in avisos:
 
 ### Procedência dos dados
 
-`procedencia` devolve um dicionário com as fontes (SIM, POPSVS e CADMUN), os anos, as UFs, o nível territorial, os limites de supressão, o número de simulações e a semente. Não baixa nada.
+`procedencia` devolve um dicionário com as fontes (SIM, POPSVS e CADMUN), os anos, as UFs, o nível territorial, a causa e o método usado nela (`metodo_causa`, com a explicação da causa eliminada), os limites de supressão, o número de simulações e a semente. Não baixa nada.
 
 ```python
 from mosaico_sus.expectativa import procedencia

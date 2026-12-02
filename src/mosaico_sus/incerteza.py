@@ -42,3 +42,40 @@ def intervalo_e0(obitos, pessoas_ano, sexo, simulacoes=200, semente=20261124):
             valores.append(resultado["e0"])
     inferior, superior = intervalo_95(valores)
     return {"e0": pontual["e0"], "inferior": inferior, "superior": superior}
+
+
+def intervalo_causa(obitos_causa, obitos_total, pessoas_ano, sexo,
+                    simulacoes=200, semente=20261124):
+    """Calcula e0 total, e0 sem a causa e o ganho, com intervalos de 95%.
+
+    A taxa sem a causa é a taxa total menos a taxa da causa, nunca abaixo de
+    zero (como o denominador é o mesmo, equivale a subtrair os óbitos).
+    Na simulação, óbitos da causa e das outras causas são sorteados por
+    Poisson de forma independente.
+    """
+    outras = [max(0, t - c) for t, c in zip(obitos_total, obitos_causa)]
+    total = tabua_de_vida(obitos_total, pessoas_ano, sexo)
+    sem = tabua_de_vida(outras, pessoas_ano, sexo)
+    if total is None or sem is None:
+        return None
+    rng = random.Random(semente)
+    sem_v, ganho_v = [], []
+    for _ in range(simulacoes):
+        sc = [sortear_poisson(x, rng) for x in obitos_causa]
+        so = [sortear_poisson(x, rng) for x in outras]
+        r_tot = tabua_de_vida([a + b for a, b in zip(sc, so)], pessoas_ano, sexo)
+        r_sem = tabua_de_vida(so, pessoas_ano, sexo)
+        if r_tot is None or r_sem is None:
+            continue
+        if r_tot["e0"] != r_tot["e0"] or r_sem["e0"] != r_sem["e0"]:
+            continue
+        sem_v.append(r_sem["e0"])
+        ganho_v.append(r_sem["e0"] - r_tot["e0"])
+    sem_ic = intervalo_95(sem_v)
+    ganho_ic = intervalo_95(ganho_v)
+    return {
+        "e0_total": total["e0"], "e0_sem_causa": sem["e0"],
+        "ganho_e0": sem["e0"] - total["e0"],
+        "e0_sem_causa_ic_inf": sem_ic[0], "e0_sem_causa_ic_sup": sem_ic[1],
+        "ganho_e0_ic_inf": ganho_ic[0], "ganho_e0_ic_sup": ganho_ic[1],
+    }

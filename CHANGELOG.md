@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.8.1
+- Correção: com `causa`, o filtro dividia os óbitos da causa pela população inteira e inflava o e0 (em dado sintético, de 76,1 para 122,2 anos). Agora o cálculo usa a tábua com a causa eliminada: `e0` continua sendo o total e as linhas ganham `e0_sem_causa`, `ganho_e0`, `obitos_causa` e intervalos de 95% por simulação de Poisson.
+- `procedencia()` informa o método da causa eliminada.
+- Sem `causa`, os resultados não mudam.
+
 ## 0.8.0
 - Filtro opcional por grupo de causa de morte (capítulos da CID-10 a partir de CAUSABAS), com `preservar_causa` em `contar_obitos` e o argumento `causa` em `expectativa_de_vida`.
 - Opções opcionais na linha de comando: `--cache`, `--ano-inicial`/`--ano-final` e `--causa`.
