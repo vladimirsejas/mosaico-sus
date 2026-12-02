@@ -74,7 +74,15 @@ def _unidade(municipio, cadastro, nivel):
     return "BR"
 
 
-def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None):
+def _juntar_sexos(dados):
+    """Soma homens e mulheres sob o código de sexo '0' (ambos)."""
+    junto = defaultdict(lambda: [0] * NG)
+    for (ano, municipio, _sexo), valores in dados.items():
+        _somar(junto[(ano, municipio, "0")], valores)
+    return junto
+
+
+def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sexos=False):
     """Agrega óbitos e população por território e período e calcula indicadores.
 
     contagens aceita chaves (município, sexo, grupo) ou
@@ -85,13 +93,20 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None):
     óbitos de uma causa. Com ela, cada linha ganha obitos_causa, e0_sem_causa
     e ganho_e0 (e0 sem a causa menos e0 total), com intervalos de 95%. Os
     demais campos continuam sendo os do total, como sem esta opção.
+
+    ambos_sexos=True soma óbitos e população dos dois sexos e devolve uma
+    linha por território com sexo "0" (em vez de uma por sexo).
     """
     if nivel not in ("municipio", "microrregiao", "uf", "brasil"):
         raise ValueError("nível territorial inválido")
     mortes, pessoas, anos, anual = _normalizar(contagens, populacao)
+    if ambos_sexos:
+        mortes, pessoas = _juntar_sexos(mortes), _juntar_sexos(pessoas)
     periodos = _periodos_disponiveis(anos, anual)
     if contagens_causa is not None:
         mortes_causa = _normalizar(contagens_causa, {})[0]
+        if ambos_sexos:
+            mortes_causa = _juntar_sexos(mortes_causa)
     resultado = []
     for periodo, anos_periodo in periodos.items():
         d_unidade = defaultdict(lambda: [0] * NG)

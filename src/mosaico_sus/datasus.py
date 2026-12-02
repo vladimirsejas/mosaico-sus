@@ -65,15 +65,16 @@ def _grupo_bytes(idade_bytes):
     return grupo_da_idade(anos)
 
 
-def contar_obitos(dbf, preservar_causa=False):
+def contar_obitos(dbf, preservar_causa=False, tamanho_causa=3):
     """Conta óbitos por município, sexo e idade sem guardar registros individuais.
 
     Devolve (contagens, ignorados). A chave das contagens é (município, sexo,
     grupo_etário); ignorados informa totais e motivos de exclusão.
 
     Com preservar_causa=True, a chave passa a ser (município, sexo,
-    grupo_etário, causa), em que causa são os três primeiros caracteres de
-    CAUSABAS (categoria da CID-10). O padrão não muda o resultado.
+    grupo_etário, causa), em que causa são os primeiros tamanho_causa
+    caracteres de CAUSABAS (3 = categoria da CID-10, como B34; 4 = subcategoria,
+    como B342). O padrão não muda o resultado.
     """
     n_reg, tam_cab, tam_reg, colunas = ler_dbf(dbf)
     pos = {nome: (inicio, fim) for nome, inicio, fim in colunas}
@@ -106,7 +107,7 @@ def contar_obitos(dbf, preservar_causa=False):
             ignorados["municipio"] += 1
             continue
         if preservar_causa:
-            causa = registro[c0:c1].decode("latin-1").strip().upper()[:3]
+            causa = registro[c0:c1].decode("latin-1").strip().upper()[:tamanho_causa]
             contagens[(municipio, sexo, grupo, causa)] += 1
         else:
             contagens[(municipio, sexo, grupo)] += 1
