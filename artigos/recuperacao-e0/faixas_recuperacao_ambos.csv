@@ -1,0 +1,7 @@
+faixa;microrregioes;populacao_2019;indice_mediano_pct;perda_mediana_anos;deficit_mediano_anos;deficit_minimo;deficit_maximo;pct_microrregioes;pct_populacao
+1 recuperacao integral (100% ou mais);188;73995482.0;116.16;3.14;-0.53;-3.29;-0.0;34.12;35.69
+2 parcial: 90% a menos de 100%;75;54728409.0;94.61;4.0;0.2;0.04;0.62;13.61;26.4
+3 parcial: 75% a menos de 90%;124;48227908.0;83.71;4.0;0.65;0.15;1.86;22.5;23.26
+4 parcial: 50% a menos de 75%;107;21035593.0;65.47;3.96;1.32;0.3;3.03;19.42;10.15
+5 parcial: menos de 50%;53;8835898.0;41.8;3.68;2.16;0.89;5.44;9.62;4.26
+6 sem recuperacao (indice zero ou negativo);4;500182.0;-5.58;2.21;2.31;2.14;4.97;0.73;0.24

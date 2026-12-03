@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.10.1
+
+- Adiciona a pasta `artigos/recuperacao-e0` com o material de reprodução de um artigo (roteiro e tabelas). A biblioteca não mudou.
+
 ## 0.10.0
 - `tabua_de_vida(..., faixa_final=90)` usa 20 faixas (0, 1-4, ..., 85-89, 90 e mais), com o mesmo método da ampliação do EXPVIDA; a população por faixa precisa ser informada, porque o POPSVS só traz o 80 e mais. O padrão continua com 18 faixas.
 - Ambos os sexos: `sexo="0"` na tábua (com `somar_sexos`), em `agregar(..., ambos_sexos=True)`, em `expectativa_de_vida` e em `--sexo 0` na linha de comando; o nax das faixas 0 e 1-4 usa a média dos coeficientes de homens e mulheres.
