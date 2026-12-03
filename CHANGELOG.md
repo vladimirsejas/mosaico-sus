@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.10.2
+
+- Adiciona em `artigos/recuperacao-e0` os arquivos nacionais (`mosaico_br_ANO.csv`) que sustentam a Tabela 1. A biblioteca não mudou.
+
 ## 0.10.1
 
 - Adiciona a pasta `artigos/recuperacao-e0` com o material de reprodução de um artigo (roteiro e tabelas). A biblioteca não mudou.
