@@ -1,6 +1,6 @@
 # Histórico de alterações
 
-## Não lançado
+## 0.10.0
 - `tabua_de_vida(..., faixa_final=90)` usa 20 faixas (0, 1-4, ..., 85-89, 90 e mais), com o mesmo método da ampliação do EXPVIDA; a população por faixa precisa ser informada, porque o POPSVS só traz o 80 e mais. O padrão continua com 18 faixas.
 - Ambos os sexos: `sexo="0"` na tábua (com `somar_sexos`), em `agregar(..., ambos_sexos=True)`, em `expectativa_de_vida` e em `--sexo 0` na linha de comando; o nax das faixas 0 e 1-4 usa a média dos coeficientes de homens e mulheres.
 - Filtro de causa por prefixo de até 4 caracteres do CID (por exemplo `B342`), com `tamanho_causa` em `contar_obitos`; os filtros por grupo e por intervalo de 3 caracteres não mudaram.
