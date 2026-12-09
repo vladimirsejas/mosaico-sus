@@ -26,6 +26,8 @@ def main(argv=None):
                              "as colunas anos_periodo e periodo_completo mostram os anos usados")
     parser.add_argument("--simulacoes", type=int, default=None,
                         help="Número de simulações de Poisson dos intervalos de 95%% (padrão 200, mínimo 20)")
+    parser.add_argument("--metadados", default=None,
+                        help="Arquivo JSON com registros descartados, períodos incompletos e parâmetros")
     args = parser.parse_args(argv)
     anos = args.anos
     if anos is None:
@@ -43,7 +45,15 @@ def main(argv=None):
         opcoes["periodos_incompletos"] = "incluir"
     if args.simulacoes is not None:
         opcoes["simulacoes"] = args.simulacoes
-    linhas = expectativa_de_vida(args.uf, anos, args.nivel, args.sexo, **opcoes)
+    metadados = None
+    if args.metadados is not None:
+        opcoes["retornar_metadados"] = True
+        linhas, metadados = expectativa_de_vida(args.uf, anos, args.nivel, args.sexo, **opcoes)
+    else:
+        linhas = expectativa_de_vida(args.uf, anos, args.nivel, args.sexo, **opcoes)
+    if metadados is not None:
+        exportar_json(metadados, args.metadados)
+        print("Arquivo gravado: " + args.metadados)
     if not linhas:
         mensagem = "Nenhum resultado calculável para os filtros informados."
         if not args.incluir_periodos_incompletos:

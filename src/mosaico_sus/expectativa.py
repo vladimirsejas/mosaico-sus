@@ -45,6 +45,26 @@ def _anos(valor):
     return anos
 
 
+CAMPOS_DESCARTE = ("sexo", "idade", "municipio")
+
+
+def _novo_descarte():
+    return {"lidos": 0, "sexo": 0, "idade": 0, "municipio": 0,
+            "municipio_fora_das_ufs": 0, "descartados": 0, "por_arquivo": []}
+
+
+def _registrar_descarte(resumo, uf, ano, ignorados, fora):
+    """Soma os contadores de contar_obitos de um arquivo do SIM ao resumo."""
+    item = {"uf": uf, "ano": ano, "lidos": ignorados["total"]}
+    for campo in CAMPOS_DESCARTE:
+        item[campo] = ignorados[campo]
+    item["municipio_fora_das_ufs"] = fora
+    item["descartados"] = sum(ignorados[c] for c in CAMPOS_DESCARTE) + fora
+    resumo["por_arquivo"].append(item)
+    for campo in ("lidos", "municipio_fora_das_ufs", "descartados") + CAMPOS_DESCARTE:
+        resumo[campo] += item[campo]
+
+
 def _ler_cache(caminho, cache):
     """Lê arquivo do cache ou baixa e grava fora do repositório."""
     destino = cache / caminho.rsplit("/", 1)[-1]
@@ -58,7 +78,8 @@ def _ler_cache(caminho, cache):
 
 
 def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None,
-                        periodos_incompletos="excluir", simulacoes=SIMULACOES):
+                        periodos_incompletos="excluir", simulacoes=SIMULACOES,
+                        retornar_metadados=False):
     """Baixa dados públicos e devolve indicadores agregados em linhas CSV.
 
     ufs aceita uma sigla ou uma sequência de siglas. anos aceita uma faixa
@@ -87,6 +108,12 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
 
     simulacoes (padrão 200, mínimo 20) é o número de sorteios de Poisson
     dos intervalos de 95%; a semente continua fixa.
+
+    retornar_metadados=True devolve (linhas, metadados), em que metadados
+    traz registros_descartados (registros do SIM lidos e descartados por
+    sexo, idade, município inválido ou município fora das UFs pedidas, no
+    total e por arquivo), periodos_incompletos, simulacoes e semente. O
+    padrão (False) devolve só as linhas, como antes.
     """
     if isinstance(ufs, str):
         ufs = [ufs]
@@ -117,6 +144,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     populacao = {}
     com_obitos = {}
     com_populacao = {}
+    descarte = _novo_descarte()
     for ano in lista_anos:
         bruto_pop = _ler_cache(CAMINHO_POP % (ano % 100), cache)
         pop_ano = ler_populacao(bruto_pop)
@@ -130,11 +158,11 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
             bruto_sim = _ler_cache(caminho, cache)
             dbf = dbc_para_dbf(bruto_sim)
             if causa is None:
-                cont_ano, _ = contar_obitos(dbf)
+                cont_ano, ignorados = contar_obitos(dbf)
                 com_obitos[ano] |= {k[0] for k in cont_ano if k[0] in municipios}
             else:
-                bruto_causa, _ = contar_obitos(dbf, preservar_causa=True,
-                                                  tamanho_causa=tamanho_da_causa(causa))
+                bruto_causa, ignorados = contar_obitos(dbf, preservar_causa=True,
+                                                          tamanho_causa=tamanho_da_causa(causa))
                 com_obitos[ano] |= {k[0] for k in bruto_causa if k[0] in municipios}
                 cont_causa = filtrar_por_causa(bruto_causa, causa)
                 cont_ano = {}
@@ -143,9 +171,13 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
                 for (municipio, sx, grupo), total in cont_causa.items():
                     if municipio in municipios and (filtro_sexo is None or sx == filtro_sexo):
                         contagens_causa[(ano, municipio, sx, grupo)] = total
+            fora = 0
             for (municipio, sx, grupo), total in cont_ano.items():
-                if municipio in municipios and (filtro_sexo is None or sx == filtro_sexo):
+                if municipio not in municipios:
+                    fora += total
+                elif filtro_sexo is None or sx == filtro_sexo:
                     contagens[(ano, municipio, sx, grupo)] = total
+            _registrar_descarte(descarte, uf, ano, ignorados, fora)
 
     for aviso in verificar_cobertura(lista_anos, len(municipios), com_obitos, com_populacao):
         warnings.warn("cobertura: " + aviso, UserWarning, stacklevel=2)
@@ -169,7 +201,20 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
         for linha in linhas:
             linha["causa"] = causa
     campos_ocultos = {"l", "L", "T"}
-    return [{k: v for k, v in linha.items() if k not in campos_ocultos} for linha in linhas]
+    linhas = [{k: v for k, v in linha.items() if k not in campos_ocultos} for linha in linhas]
+    if not retornar_metadados:
+        return linhas
+    metadados = {
+        "registros_descartados": descarte,
+        "periodos_incompletos": [
+            {"periodo": nome, "anos_presentes": list(usados), "anos_faltantes": list(faltam),
+             "calculado": periodos_incompletos == "incluir"}
+            for nome, usados, faltam in incompletos
+        ],
+        "simulacoes": simulacoes,
+        "semente": SEMENTE,
+    }
+    return linhas, metadados
 
 
 def procedencia(ufs, anos, nivel, sexo=None, causa=None, periodos_incompletos="excluir",
