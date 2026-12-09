@@ -48,9 +48,9 @@ def tamanho_da_causa(causa):
 
 
 def validar_causa(causa):
-    """Levanta ValueError se causa não for um grupo, um intervalo ou um prefixo."""
+    """Valida grupo simples, intervalo, prefixo ou sequência de intervalos."""
     if prefixo_da_causa(causa) is None:
-        intervalo_da_causa(causa)
+        intervalos_da_causa(causa)
 
 
 def causa_no_intervalo(codigo, intervalo):
