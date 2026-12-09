@@ -13,10 +13,19 @@ authors = [{name = "vladimirsejas"}]
 dependencies = []
 
 [project.optional-dependencies]
-test = ["pytest>=7"]
+test = ["pytest>=7", "pytest-cov>=5"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 markers = ["rede: teste que depende de acesso à rede"]
+
+[tool.coverage.run]
+source = ["mosaico_sus"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+fail_under = 90
