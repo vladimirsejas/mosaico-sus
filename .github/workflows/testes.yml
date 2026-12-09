@@ -12,4 +12,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install -e ".[test]"
-      - run: python -m pytest -q -m "not rede"
+      - run: python -m pytest -q -m "not rede" --cov=mosaico_sus --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cobertura-python-${{ matrix.python-version }}
+          path: coverage.xml
+          if-no-files-found: ignore
