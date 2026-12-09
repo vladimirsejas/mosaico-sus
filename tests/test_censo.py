@@ -114,3 +114,15 @@ def test_rio_claro_confere_com_o_sidra():
     assert (rc[2000]["populacao"], rc[2000]["populacao_urbana"]) == (168218, 163477)
     assert (rc[2010]["populacao"], rc[2010]["populacao_urbana"]) == (186253, 181720)
     assert (rc[2022]["populacao"], rc[2022]["populacao_urbana"]) == (201418, 198673)
+
+
+def test_ler_sidra_rejeita_resposta_vazia_e_ignora_situacoes_desconhecidas():
+    assert censo.ler_sidra([]) == {}
+    linha = _linha("1200013", "99", "123")
+    assert censo.ler_sidra([CABECALHO, linha]) == {}
+
+
+def test_ler_sidra_nao_soma_registros_com_valor_nao_numerico():
+    resposta = [CABECALHO, _linha("1200013", "0", "X"),
+                _linha("1200013", "1", "600"), _linha("1200013", "2", "400")]
+    assert censo.ler_sidra(resposta) == {"120001": {"urbana": 600, "rural": 400}}
