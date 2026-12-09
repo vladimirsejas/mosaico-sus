@@ -172,10 +172,9 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
     if incompletos and periodos_incompletos == "excluir":
         descricao = "; ".join("%s (anos presentes: %s)" % (nome, ", ".join(map(str, usados)))
                               for nome, usados in incompletos)
-        if periodos_incompletos == "excluir":
-            warnings.warn("períodos incompletos não calculados: " + descricao
-                          + ". Use periodos_incompletos='incluir' para calculá-los "
-                          "com os anos disponíveis.", UserWarning, stacklevel=2)
+        warnings.warn("períodos incompletos não calculados: " + descricao
+                      + ". Use periodos_incompletos='incluir' para calculá-los "
+                      "com os anos disponíveis.", UserWarning, stacklevel=2)
     if contagens_causa is not None:
         mortes_causa = _normalizar(contagens_causa, {})[0]
         if ambos_sexos:
