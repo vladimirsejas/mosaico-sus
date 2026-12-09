@@ -24,12 +24,22 @@ COD_UF = {
 
 
 def _anos(valor):
+    """Converte "2015-2019", "2015" ou uma sequência de anos em tupla.
+
+    Anos repetidos (por exemplo [2015, 2015]) são rejeitados com ValueError:
+    cada ano deve ser pedido uma única vez.
+    """
     if isinstance(valor, str):
         partes = valor.split("-", 1)
         if len(partes) == 2:
             return tuple(range(int(partes[0]), int(partes[1]) + 1))
         return (int(valor),)
-    return tuple(int(x) for x in valor)
+    anos = tuple(int(x) for x in valor)
+    repetidos = sorted({a for a in anos if anos.count(a) > 1})
+    if repetidos:
+        raise ValueError("anos repetidos: " + ", ".join(map(str, repetidos))
+                         + " (informe cada ano uma única vez)")
+    return anos
 
 
 def _ler_cache(caminho, cache):
