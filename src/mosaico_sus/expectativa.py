@@ -1,6 +1,8 @@
 """Interface de alto nível para calcular indicadores territoriais do SUS."""
 
 import csv
+import gzip
+import json
 import os
 import tempfile
 import warnings
@@ -77,6 +79,100 @@ def _ler_cache(caminho, cache):
     return bruto
 
 
+# Cache agregado: em vez de guardar o arquivo bruto do DATASUS (dezenas de
+# megabytes por UF e ano), guarda só as contagens já somadas, comprimidas.
+# Os resultados são idênticos aos calculados a partir do arquivo bruto.
+VERSAO_AGREGADO = 1
+TAMANHO_CAUSA_AGREGADO = 4
+
+
+def _arquivo_agregado(caminho, cache):
+    nome = caminho.rsplit("/", 1)[-1]
+    return Path(cache) / "agregado" / ("%s.v%d.json.gz" % (nome, VERSAO_AGREGADO))
+
+
+def _gravar_agregado(destino, dados):
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    temporario = destino.with_name(destino.name + ".tmp")
+    with gzip.open(temporario, "wt", encoding="utf-8") as arquivo:
+        json.dump(dados, arquivo, separators=(",", ":"))
+    os.replace(temporario, destino)
+
+
+def _ler_agregado(origem):
+    """Lê um arquivo agregado; devolve None se ele faltar ou estiver corrompido."""
+    if not origem.exists():
+        return None
+    try:
+        with gzip.open(origem, "rt", encoding="utf-8") as arquivo:
+            dados = json.load(arquivo)
+    except (OSError, EOFError, ValueError):
+        return None
+    if not isinstance(dados, dict) or dados.get("versao") != VERSAO_AGREGADO:
+        return None
+    return dados
+
+
+def _bruto_temporario(caminho, cache):
+    """Lê o arquivo bruto e diz se ele já estava no cache antes desta leitura."""
+    destino = Path(cache) / caminho.rsplit("/", 1)[-1]
+    existia = destino.exists()
+    return _ler_cache(caminho, cache), destino, existia
+
+
+def _descartar_bruto(destino, existia):
+    """Apaga o bruto baixado agora; arquivos que já estavam no cache ficam."""
+    if not existia:
+        try:
+            destino.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def _contagens_sim(caminho, cache):
+    """Contagens de um arquivo do SIM por (município, sexo, grupo, causa de 4 caracteres).
+
+    Devolve (contagens, ignorados, tem_causa). tem_causa é False quando o
+    arquivo não tem CAUSABAS; nesse caso a causa fica vazia.
+    """
+    agregado = _arquivo_agregado(caminho, cache)
+    dados = _ler_agregado(agregado)
+    if dados is None:
+        bruto, destino, existia = _bruto_temporario(caminho, cache)
+        dbf = dbc_para_dbf(bruto)
+        try:
+            contagens, ignorados = contar_obitos(dbf, preservar_causa=True,
+                                                 tamanho_causa=TAMANHO_CAUSA_AGREGADO)
+            tem_causa = True
+        except ValueError as erro:
+            if "CAUSABAS" not in str(erro):
+                raise
+            simples, ignorados = contar_obitos(dbf)
+            contagens = {chave + ("",): n for chave, n in simples.items()}
+            tem_causa = False
+        dados = {"versao": VERSAO_AGREGADO, "tem_causa": tem_causa,
+                 "ignorados": ignorados,
+                 "contagens": [[m, s, g, c, n] for (m, s, g, c), n in sorted(contagens.items())]}
+        _gravar_agregado(agregado, dados)
+        _descartar_bruto(destino, existia)
+    contagens = {(m, s, g, c): n for m, s, g, c, n in dados["contagens"]}
+    return contagens, dict(dados["ignorados"]), dados["tem_causa"]
+
+
+def _populacao_do_ano(caminho, cache):
+    """População do POPSVS por (município, sexo), lida do cache agregado."""
+    agregado = _arquivo_agregado(caminho, cache)
+    dados = _ler_agregado(agregado)
+    if dados is None:
+        bruto, destino, existia = _bruto_temporario(caminho, cache)
+        populacao = ler_populacao(bruto)
+        dados = {"versao": VERSAO_AGREGADO,
+                 "populacao": [[m, s, grupos] for (m, s), grupos in sorted(populacao.items())]}
+        _gravar_agregado(agregado, dados)
+        _descartar_bruto(destino, existia)
+    return {(m, s): list(grupos) for m, s, grupos in dados["populacao"]}
+
+
 def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None,
                         periodos_incompletos="excluir", simulacoes=SIMULACOES,
                         retornar_metadados=False):
@@ -84,7 +180,9 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
 
     ufs aceita uma sigla ou uma sequência de siglas. anos aceita uma faixa
     como "2015-2019" ou uma sequência de anos. O cache padrão fica no
-    diretório temporário do sistema, nunca dentro do repositório.
+    diretório temporário do sistema, nunca dentro do repositório. Do SIM e
+    do POPSVS o cache guarda só as contagens somadas (subpasta "agregado",
+    poucos megabytes); o arquivo bruto baixado é apagado depois de lido.
 
     causa (opcional) é um grupo de causa da CID-10: um nome de causas.CAUSAS
     ou causas.GRUPOS_COMPOSTOS (como "homicidios"),
@@ -147,8 +245,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     com_populacao = {}
     descarte = _novo_descarte()
     for ano in lista_anos:
-        bruto_pop = _ler_cache(CAMINHO_POP % (ano % 100), cache)
-        pop_ano = ler_populacao(bruto_pop)
+        pop_ano = _populacao_do_ano(CAMINHO_POP % (ano % 100), cache)
         com_populacao[ano] = {m for (m, _) in pop_ano if m in municipios}
         com_obitos[ano] = set()
         for (municipio, sx), grupos in pop_ano.items():
@@ -156,14 +253,20 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
                 populacao[(ano, municipio, sx)] = grupos
         for uf in ufs:
             caminho = CAMINHO_SIM % (uf, ano)
-            bruto_sim = _ler_cache(caminho, cache)
-            dbf = dbc_para_dbf(bruto_sim)
+            completas, ignorados, tem_causa = _contagens_sim(caminho, cache)
             if causa is None:
-                cont_ano, ignorados = contar_obitos(dbf)
+                cont_ano = {}
+                for (m, sx, g, _c), n in completas.items():
+                    cont_ano[(m, sx, g)] = cont_ano.get((m, sx, g), 0) + n
                 com_obitos[ano] |= {k[0] for k in cont_ano if k[0] in municipios}
             else:
-                bruto_causa, ignorados = contar_obitos(dbf, preservar_causa=True,
-                                                          tamanho_causa=tamanho_da_causa(causa))
+                if not tem_causa:
+                    raise ValueError("DBF do SIM sem o campo CAUSABAS")
+                tamanho = tamanho_da_causa(causa)
+                bruto_causa = {}
+                for (m, sx, g, c), n in completas.items():
+                    chave = (m, sx, g, c[:tamanho])
+                    bruto_causa[chave] = bruto_causa.get(chave, 0) + n
                 com_obitos[ano] |= {k[0] for k in bruto_causa if k[0] in municipios}
                 cont_causa = filtrar_por_causa(bruto_causa, causa)
                 cont_ano = {}

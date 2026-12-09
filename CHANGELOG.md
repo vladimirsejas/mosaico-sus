@@ -4,6 +4,7 @@
 
 - Documentação (#15): `decompor_por_causa` passa a ser descrita como a decomposição de Arriaga por idade e causa (Arriaga, 1989; Preston, Heuveline e Guillot, 2001), que é o que o código já fazia; a ressalva de que o resultado é descritivo e não causal continua. Referências acrescentadas ao `paper.bib`. As fórmulas não mudaram.
 - Novos grupos de causa para a causa eliminada (`causa=` e `--causa`): `transporte` (V01-V99), `suicidios` (X60-X84), `agressoes` (X85-Y09) e `homicidios` (X85-Y09, Y22-Y24 e Y35, grupo composto por mais de um intervalo). Os grupos e intervalos que já existiam dão os mesmos resultados.
+- Cache agregado: do SIM e do POPSVS, o cache passa a guardar só as contagens somadas (subpasta `agregado`, JSON comprimido) e apaga o arquivo bruto baixado depois de lido; arquivos brutos que já estavam no cache são mantidos e usados. O Brasil inteiro em muitos anos cabe em poucos megabytes e cada arquivo é baixado uma única vez para qualquer causa. Resultados idênticos aos de antes (176 combinações de causa, sexo e nível comparadas com a versão anterior; testes em `test_cache_agregado.py`).
 - Novo teste `test_arriaga_por_causa_referencia.py`: compara a decomposição por causa com a decomposição contínua de Horiuchi, Wilmoth e Pletcher (2008), calculada de forma independente sobre a mesma tábua de vida.
 
 ## 0.11.0 (correções da auditoria científica)

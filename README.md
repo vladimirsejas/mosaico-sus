@@ -67,7 +67,7 @@ Unidades territoriais abaixo dos limites configurados de óbitos ou população 
 
 Os arquivos são baixados do FTP `ftp.datasus.gov.br` pela função `baixar` (`datasus.py`). Se a conexão falhar, ela tenta de novo até 4 vezes, abrindo uma conexão nova a cada tentativa e esperando um pouco mais entre elas (5 s, 10 s, 15 s). Se o arquivo não existir no servidor (erro 550), devolve `None` na hora, sem repetir. Depois das 4 falhas, levanta um erro.
 
-Em `expectativa.py`, cada arquivo baixado é gravado no cache, por padrão a pasta `mosaico_sus_cache` dentro do diretório temporário do sistema. Você pode escolher outra pasta com o argumento `pasta_cache`. Se o arquivo já está lá, ele é lido do disco e não é baixado de novo.
+Em `expectativa.py`, cada arquivo baixado é gravado no cache, por padrão a pasta `mosaico_sus_cache` dentro do diretório temporário do sistema. Você pode escolher outra pasta com o argumento `pasta_cache`. Se o arquivo já está lá, ele é lido do disco e não é baixado de novo. Do SIM e do POPSVS, o cache guarda só as contagens já somadas por município, sexo, grupo etário e causa (quatro caracteres da CID-10), comprimidas na subpasta `agregado`. O arquivo bruto baixado é apagado logo depois de lido, e um arquivo bruto que já estava na pasta é mantido. Assim, o Brasil inteiro em vários anos ocupa poucos megabytes em vez de gigabytes, e cada arquivo é baixado uma única vez, sirva o cálculo para qualquer causa. Os resultados são idênticos aos calculados a partir do arquivo bruto.
 
 ### Leitura de DBC e DBF sem dependências
 
