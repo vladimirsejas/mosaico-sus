@@ -127,3 +127,40 @@ def test_ler_sidra_nao_soma_registros_com_valor_nao_numerico():
     resposta = [CABECALHO, _linha("1200013", "0", "X"),
                 _linha("1200013", "1", "600"), _linha("1200013", "2", "400")]
     assert censo.ler_sidra(resposta) == {"120001": {"urbana": 600, "rural": 400}}
+
+
+def test_baixar_sidra_repete_falha_transitoria(monkeypatch):
+    from unittest.mock import Mock, call
+    resposta = Mock()
+    resposta.__enter__ = Mock(return_value=resposta)
+    resposta.__exit__ = Mock(return_value=False)
+    resposta.read.return_value = b'[{"V":"100"}]'
+    abrir = Mock(side_effect=[OSError("timeout"), resposta])
+    dormir = Mock()
+    monkeypatch.setattr(censo.urllib.request, "urlopen", abrir)
+    monkeypatch.setattr(censo.time, "sleep", dormir)
+    assert censo.baixar_sidra("/consulta") == [{"V": "100"}]
+    assert abrir.call_count == 2
+    assert dormir.call_args_list == [call(5)]
+
+
+def test_baixar_sidra_falha_apos_quatro_tentativas(monkeypatch):
+    from unittest.mock import Mock, call
+    abrir = Mock(side_effect=OSError("indisponível"))
+    dormir = Mock()
+    monkeypatch.setattr(censo.urllib.request, "urlopen", abrir)
+    monkeypatch.setattr(censo.time, "sleep", dormir)
+    with pytest.raises(RuntimeError, match="Falha ao consultar o SIDRA"):
+        censo.baixar_sidra("/consulta")
+    assert abrir.call_count == 4
+    assert dormir.call_args_list == [call(5), call(10), call(15)]
+
+
+def test_urbanizacao_total_zero_retorna_proporcao_nula(ambiente, monkeypatch, tmp_path):
+    monkeypatch.setattr(censo, "_populacao_censo", lambda ano, cache: {
+        "120001": {"total": 0, "urbana": 0, "rural": 0}
+    })
+    linhas = censo.urbanizacao("AC", "municipio", anos_censo=[2022], pasta_cache=tmp_path)
+    assert len(linhas) == 1
+    assert linhas[0]["populacao"] == 0
+    assert linhas[0]["prop_urbana"] is None
