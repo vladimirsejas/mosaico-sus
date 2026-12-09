@@ -5,6 +5,7 @@ import csv
 
 from .exportacao import exportar_json
 from .expectativa import expectativa_de_vida
+from .censo import urbanizacao
 from .qualidade import qualidade_do_registro
 
 
@@ -33,7 +34,15 @@ def main(argv=None):
                         help="Em vez da tábua de vida, calcula a qualidade do registro: proporção de "
                              "causas mal definidas (R00-R99) e de intenção indeterminada (Y10-Y34) "
                              "entre as causas externas, com intervalos de 95%%")
+    parser.add_argument("--urbanizacao", action="store_true",
+                        help="Em vez da tábua de vida, grava a população total, urbana e rural e a "
+                             "proporção urbana dos Censos 2000, 2010 e 2022 (IBGE/SIDRA); não usa --anos")
     args = parser.parse_args(argv)
+    if args.urbanizacao:
+        if args.causa is not None or args.qualidade or args.sexo is not None:
+            parser.error("--urbanizacao não aceita --causa, --qualidade nem --sexo")
+        _gravar(urbanizacao(args.uf, args.nivel, pasta_cache=args.cache), args)
+        return
     anos = args.anos
     if anos is None:
         if args.ano_inicial is None or args.ano_final is None:

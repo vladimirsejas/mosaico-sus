@@ -71,6 +71,14 @@ Unidades territoriais abaixo dos limites configurados de óbitos ou população 
 python -m mosaico_sus --uf AC --anos 2015-2019 --nivel microrregiao --sexo 0 --qualidade --saida qualidade.csv
 ```
 
+### Urbanização pelos Censos (`censo.py`)
+
+`urbanizacao(ufs, nivel, anos_censo=(2000, 2010, 2022), pasta_cache=None)` baixa do SIDRA, a API pública do IBGE, a população residente por situação do domicílio de todos os municípios nos Censos de 2000 e 2010 (tabela 202) e 2022 (tabela 9923), e agrega por município, microrregião, UF ou Brasil com o mesmo cadastro de municípios da tábua de vida. Cada linha traz `ano_censo`, `municipios`, `populacao`, `populacao_urbana`, `populacao_rural` e `prop_urbana`. O cache guarda só os totais por município (poucas centenas de kilobytes). Serve como covariável territorial, por exemplo para testar se a perda de esperança de vida por homicídio acompanha o grau de urbanização. Pela linha de comando:
+
+```
+python -m mosaico_sus --uf SP --nivel microrregiao --urbanizacao --saida urbanizacao.csv
+```
+
 ### Download e cache
 
 Os arquivos são baixados do FTP `ftp.datasus.gov.br` pela função `baixar` (`datasus.py`). Se a conexão falhar, ela tenta de novo até 4 vezes, abrindo uma conexão nova a cada tentativa e esperando um pouco mais entre elas (5 s, 10 s, 15 s). Se o arquivo não existir no servidor (erro 550), devolve `None` na hora, sem repetir. Depois das 4 falhas, levanta um erro.
