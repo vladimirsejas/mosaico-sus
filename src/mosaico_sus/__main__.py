@@ -6,6 +6,7 @@ import csv
 from .exportacao import exportar_json
 from .expectativa import expectativa_de_vida
 from .censo import urbanizacao
+from .covariaveis import estrutura_etaria, pib_per_capita
 from .qualidade import qualidade_do_registro
 
 
@@ -37,6 +38,12 @@ def main(argv=None):
     parser.add_argument("--urbanizacao", action="store_true",
                         help="Em vez da tábua de vida, grava a população total, urbana e rural e a "
                              "proporção urbana dos Censos 2000, 2010 e 2022 (IBGE/SIDRA); não usa --anos")
+    parser.add_argument("--pib", action="store_true",
+                        help="Em vez da tábua de vida, grava o PIB per capita por período (IBGE, PIB dos "
+                             "Municípios, desde 2002), também relativo ao Brasil")
+    parser.add_argument("--estrutura-etaria", action="store_true",
+                        help="Em vez da tábua de vida, grava a proporção de pessoas e de homens de 15 a "
+                             "29 anos na população, por período")
     args = parser.parse_args(argv)
     if args.urbanizacao:
         if args.causa is not None or args.qualidade or args.sexo is not None:
@@ -50,6 +57,18 @@ def main(argv=None):
         anos = "%d-%d" % (args.ano_inicial, args.ano_final)
     elif args.ano_inicial is not None or args.ano_final is not None:
         parser.error("use --anos ou --ano-inicial/--ano-final, não os dois")
+    escolhidos = [n for n in ("qualidade", "pib", "estrutura_etaria") if getattr(args, n)]
+    if len(escolhidos) > 1:
+        parser.error("use só uma entre --qualidade, --pib e --estrutura-etaria")
+    if args.pib or args.estrutura_etaria:
+        if args.causa is not None or args.sexo is not None or args.simulacoes is not None \
+                or args.metadados is not None:
+            parser.error("--pib e --estrutura-etaria não aceitam --causa, --sexo, --simulacoes nem --metadados")
+        funcao = pib_per_capita if args.pib else estrutura_etaria
+        linhas = funcao(args.uf, anos, args.nivel, pasta_cache=args.cache,
+                        periodos_incompletos="incluir" if args.incluir_periodos_incompletos else "excluir")
+        _gravar(linhas, args)
+        return
     if args.qualidade:
         if args.causa is not None or args.simulacoes is not None or args.metadados is not None:
             parser.error("--qualidade não aceita --causa, --simulacoes nem --metadados")

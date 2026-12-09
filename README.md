@@ -79,6 +79,14 @@ python -m mosaico_sus --uf AC --anos 2015-2019 --nivel microrregiao --sexo 0 --q
 python -m mosaico_sus --uf SP --nivel microrregiao --urbanizacao --saida urbanizacao.csv
 ```
 
+### PIB per capita e estrutura etária (`covariaveis.py`)
+
+`pib_per_capita(ufs, anos, nivel, pasta_cache=None, periodos_incompletos="excluir")` usa o PIB dos Municípios do IBGE (SIDRA, tabela 5938, PIB a preços correntes, anual desde 2002) e a população do POPSVS. Em cada período, divide a soma do PIB pela soma das pessoas-ano, contando só municípios-ano com os dois dados. Cada linha traz `pib_mil_reais`, `pessoas_ano`, `pib_per_capita`, `pib_per_capita_brasil` e `pib_per_capita_relativo_brasil`. Como os valores são correntes, para comparar períodos use o relativo ao Brasil, que não depende da inflação. `estrutura_etaria(...)`, com os mesmos argumentos, devolve `prop_15_29` e `prop_homens_15_29`, a parcela da população (em pessoas-ano) de 15 a 29 anos, faixa que concentra os homicídios. Pela linha de comando, use `--pib` ou `--estrutura-etaria`:
+
+```
+python -m mosaico_sus --uf SP --anos 2010-2014 --nivel microrregiao --pib --saida pib.csv
+```
+
 ### Download e cache
 
 Os arquivos são baixados do FTP `ftp.datasus.gov.br` pela função `baixar` (`datasus.py`). Se a conexão falhar, ela tenta de novo até 4 vezes, abrindo uma conexão nova a cada tentativa e esperando um pouco mais entre elas (5 s, 10 s, 15 s). Se o arquivo não existir no servidor (erro 550), devolve `None` na hora, sem repetir. Depois das 4 falhas, levanta um erro.
