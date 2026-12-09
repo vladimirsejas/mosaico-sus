@@ -63,3 +63,40 @@ def test_le_dbf_rejeita_descritor_sem_terminador():
     dados[32 + 32] = 0x00
     with pytest.raises((IndexError, struct.error, ValueError)):
         ler_dbf(bytes(dados))
+
+
+def test_bits_le_e_consume_bits_na_ordem_little_endian():
+    from mosaico_sus.dbc import _Bits
+
+    leitor = _Bits(bytes([0b11010110, 0b00000011]), 0)
+    assert leitor.bits(3) == 0b110
+    assert leitor.bits(4) == 0b1010
+    assert leitor.bits(3) == 0b111
+
+
+def test_bits_decode_retorna_simbolo_huffman_quando_codigo_e_valido():
+    from mosaico_sus.dbc import _Bits, _LIT
+
+    leitor = _Bits(bytes(16), 0)
+    simbolo = leitor.decode(_LIT)
+    assert 0 <= simbolo <= 255
+
+
+def test_dbc_para_dbf_preserva_cabecalho_e_anexa_bloco_descompactado(monkeypatch):
+    import mosaico_sus.dbc as dbc
+
+    bruto = bytearray(20)
+    struct.pack_into("<H", bruto, 8, 12)
+    monkeypatch.setattr(dbc, "blast", lambda dados, pos: b"REGISTROS")
+    resultado = dbc.dbc_para_dbf(bytes(bruto))
+    assert resultado == bytes(bruto[:12]) + b"REGISTROS"
+
+
+def test_ler_dbf_identifica_campos_sem_registros():
+    from mosaico_sus.dbc import ler_dbf
+
+    dados = dbf_minimo([("COD", "C", 6)], [])
+    n, cab, reg, colunas = ler_dbf(dados)
+    assert n == 0
+    assert reg == 7
+    assert colunas == [("COD", 1, 7)]
