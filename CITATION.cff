@@ -3,7 +3,7 @@ message: "If you use this software, please cite it using this metadata."
 type: software
 title: "Mosaico SUS"
 version: 0.11.0
-doi: 10.5281/zenodo.24705670
+doi: 10.5281/zenodo.24705669
 date-released: 2026-12-08
 repository-code: "https://github.com/vladimirsejas/mosaico-sus"
 license: MIT
