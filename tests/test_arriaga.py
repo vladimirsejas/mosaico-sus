@@ -29,7 +29,7 @@ def test_tabua_igual_da_zero():
 
 
 def test_decompor_rejeita_tabuas_incompletas():
-    a = {"l": [1] * NG, "L": [1] * NG, "T": [1] * NG}
+    a = {"l": [1] * (NG - 1), "L": [1] * NG, "T": [1] * NG}
     with pytest.raises(ValueError, match="18 grupos"):
         decompor(a, a)
 
