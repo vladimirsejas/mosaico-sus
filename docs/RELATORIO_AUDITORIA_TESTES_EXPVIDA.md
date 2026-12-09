@@ -3,8 +3,8 @@
 **Data:** 09/12/2026  
 **Repositório:** vladimirsejas/mosaico-sus  
 **Branch:** expvida-bateria-90  
-**Commit auditado:** 6f226cc2721052eb45fed0a0ed0234f27fb2da3b  
-**Workflow:** [GitHub Actions — execução 48233922098](https://github.com/vladimirsejas/mosaico-sus/actions/runs/48233922098)
+**Commit auditado:** ee0f4aa58d9b2dd4dc20d11f942c5f3f4364b1d5  
+**Workflow:** [GitHub Actions — execução 48234088991](https://github.com/vladimirsejas/mosaico-sus/actions/runs/48233922098)
 
 ## Resultado automatizado
 
@@ -12,8 +12,8 @@ A suíte executou com sucesso em Python 3.9 e Python 3.12.
 
 | Indicador | Python 3.9 | Python 3.12 |
 |---|---:|---:|
-| Cobertura total (linhas + ramificações) | 91,37% | 91,45% |
-| Testes aprovados | 263 | 263 |
+| Cobertura total (linhas + ramificações) | 91,54% | 91,62% |
+| Testes aprovados | 266 | 266 |
 | Testes de rede excluídos | 4 | 4 |
 | Resultado do job | sucesso | sucesso |
 
@@ -29,7 +29,7 @@ A configuração de CI mede cobertura de ramificações, gera coverage.xml, publ
 | arriaga_causas.py | 96% |
 | causas.py | 100% |
 | censo.py | 98% |
-| cobertura.py | 82% |
+| cobertura.py | 100% |
 | covariaveis.py | 90% |
 | datasus.py | 86% |
 | dbc.py | 71% |
@@ -89,4 +89,4 @@ Os quatro testes marcados rede foram excluídos da execução padrão. A valida�
 
 ## Conclusão
 
-A branch atingiu e ultrapassou o limiar configurado: 91,37% no Python 3.9 e 91,45% no Python 3.12, com 263 testes aprovados em cada ambiente. A próxima prioridade técnica não é aumentar artificialmente a porcentagem global, mas elevar a qualidade dos testes nos módulos DBC, espacial e DATASUS, que são particularmente relevantes para o fluxo de dados e para a pergunta científica do EXPVIDA.
+A branch atingiu e ultrapassou o limiar configurado: 91,37% no Python 3.9 e 91,45% no Python 3.12, com 266 testes aprovados em cada ambiente. A próxima prioridade técnica não é aumentar artificialmente a porcentagem global, mas elevar a qualidade dos testes nos módulos DBC, espacial e DATASUS, que são particularmente relevantes para o fluxo de dados e para a pergunta científica do EXPVIDA.
