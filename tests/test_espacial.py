@@ -121,3 +121,33 @@ def test_malha_real_das_microrregioes():
     assert all(a in viz[b] for a in viz for b in viz[a])   # vizinhança simétrica
     media = sum(len(v) for v in viz.values()) / len(viz)
     assert 4 <= media <= 7
+
+
+@pytest.mark.parametrize("valor", [0, -1, 1.5, True, None])
+def test_moran_rejeita_numero_de_permutacoes_invalido(valor):
+    with pytest.raises(ValueError, match="inteiro positivo"):
+        espacial.moran_global({"1": 1, "2": 2, "3": 3}, {"1": {"2"}, "2": {"1", "3"}, "3": {"2"}},
+                              permutacoes=valor)
+
+
+@pytest.mark.parametrize("alfa", [0, -0.1, 1.1, float("nan"), None])
+def test_lisa_rejeita_alfa_invalido(alfa):
+    with pytest.raises(ValueError, match="alfa"):
+        espacial.lisa({"1": 1, "2": 2, "3": 3}, {"1": {"2"}, "2": {"1", "3"}, "3": {"2"}},
+                      permutacoes=9, alfa=alfa)
+
+
+def test_moran_e_lisa_exigem_tres_unidades_conectadas():
+    valores = {"1": 1, "2": 2, "3": None}
+    viz = {"1": {"2"}, "2": {"1"}, "3": set()}
+    with pytest.raises(ValueError, match="menos de 3"):
+        espacial.moran_global(valores, viz, permutacoes=9)
+    with pytest.raises(ValueError, match="menos de 3"):
+        espacial.lisa(valores, viz, permutacoes=9)
+
+
+def test_topojson_sem_objetos_e_contiguidade_invalida():
+    with pytest.raises(ValueError, match="sem objects"):
+        espacial.vizinhos_da_malha({"arcs": []})
+    with pytest.raises(ValueError, match="contiguidade"):
+        espacial.vizinhos_da_malha(TOPO, "diagonal")
