@@ -96,3 +96,35 @@ def test_entradas_invalidas(tmp_path):
         decomposicao_territorial("AC", "2015-2019", "brasil", pasta_cache=tmp_path)
     with pytest.raises(ValueError):
         decomposicao_territorial("AC", "2015-2019", "uf", sexo=None, pasta_cache=tmp_path)
+
+
+def test_suprime_territorios_abaixo_do_minimo_de_obitos(ambiente, tmp_path, monkeypatch):
+    import mosaico_sus.decomposicao_territorial as modulo
+
+    monkeypatch.setattr(modulo, "MINIMO_OBITOS", 10**9)
+    linhas = decomposicao_territorial("AC", "2015", "microrregiao", "0", pasta_cache=tmp_path,
+                                      periodos_incompletos="incluir")
+    assert linhas
+    assert all(l["suprimido_por"] == "obitos" for l in linhas)
+    assert all(l["e0"] is None and l["diferenca_e0"] is None for l in linhas)
+    assert all(l["contrib_homicidios"] is None for l in linhas)
+
+
+def test_suprime_tabuas_nao_calculaveis(ambiente, tmp_path, monkeypatch):
+    import mosaico_sus.decomposicao_territorial as modulo
+
+    original = modulo.tabua_de_vida
+    chamadas = {"n": 0}
+
+    def alternada(obitos, populacao, sexo):
+        chamadas["n"] += 1
+        if chamadas["n"] == 1:
+            return original(obitos, populacao, sexo)
+        return None
+
+    monkeypatch.setattr(modulo, "tabua_de_vida", alternada)
+    linhas = decomposicao_territorial("AC", "2015", "microrregiao", "0", pasta_cache=tmp_path,
+                                      periodos_incompletos="incluir")
+    assert linhas
+    assert all(l["suprimido_por"] == "tabua_nao_calculavel" for l in linhas)
+    assert all(l["residuo"] is None for l in linhas)
