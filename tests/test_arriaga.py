@@ -26,3 +26,25 @@ def test_tabua_igual_da_zero():
     a = tabua_de_vida(d, py, "2")
     partes = decompor(a, a)
     assert all(x["contribuicao"] == 0 for x in partes)
+
+
+def test_decompor_rejeita_tabuas_incompletas():
+    a = {"l": [1] * NG, "L": [1] * NG, "T": [1] * NG}
+    with pytest.raises(ValueError, match="18 grupos"):
+        decompor(a, a)
+
+
+def test_decompor_rejeita_radix_inicial_nulo():
+    d, py = dados(1.0)
+    a = tabua_de_vida(d, py, "1")
+    a["l"][0] = 0
+    with pytest.raises(ValueError, match="l0 positivo"):
+        decompor(a, a)
+
+
+def test_decompor_rejeita_faixa_sem_sobreviventes():
+    d, py = dados(1.0)
+    a = tabua_de_vida(d, py, "1")
+    a["l"][4] = 0
+    with pytest.raises(ValueError, match="sem sobreviventes"):
+        decompor(a, a)
