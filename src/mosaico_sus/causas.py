@@ -59,6 +59,31 @@ def causa_no_intervalo(codigo, intervalo):
     return inicio <= str(codigo).upper()[:3] <= fim
 
 
+def intervalos_da_causa(causa):
+    """Devolve intervalos CID-10 para um grupo simples ou composto.
+
+    Grupo composto: sequência de pares (início, fim), por exemplo
+    (("X85", "Y09"), ("Y22", "Y24"), ("Y35", "Y35")).
+    """
+    if isinstance(causa, (list, tuple)) and causa and all(
+        isinstance(item, (list, tuple)) and len(item) == 2 for item in causa
+    ):
+        intervalos = []
+        for inicio, fim in causa:
+            inicio, fim = str(inicio).upper(), str(fim).upper()
+            if len(inicio) != 3 or len(fim) != 3 or inicio > fim:
+                raise ValueError("intervalo CID-10 inválido: %r-%r" % (inicio, fim))
+            if not all(_PREFIXO.match(x) for x in (inicio, fim)):
+                raise ValueError("código CID-10 inválido no intervalo")
+            intervalos.append((inicio, fim))
+        ordenados = sorted(intervalos)
+        for anterior, atual in zip(ordenados, ordenados[1:]):
+            if atual[0] <= anterior[1]:
+                raise ValueError("intervalos CID-10 sobrepostos em grupo composto")
+        return tuple(intervalos)
+    return (intervalo_da_causa(causa),)
+
+
 def filtrar_por_causa(contagens, causa):
     """Soma as contagens com causa no grupo e devolve chaves (município, sexo, grupo).
 
@@ -75,10 +100,10 @@ def filtrar_por_causa(contagens, causa):
                 chave = (municipio, sexo, grupo)
                 saida[chave] = saida.get(chave, 0) + total
         return saida
-    intervalo = intervalo_da_causa(causa)
+    intervalos = intervalos_da_causa(causa)
     saida = {}
     for (municipio, sexo, grupo, codigo), total in contagens.items():
-        if causa_no_intervalo(codigo, intervalo):
+        if any(causa_no_intervalo(codigo, intervalo) for intervalo in intervalos):
             chave = (municipio, sexo, grupo)
             saida[chave] = saida.get(chave, 0) + total
     return saida
