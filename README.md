@@ -151,7 +151,7 @@ Todos os recursos abaixo são opcionais. Sem eles, o resultado é o mesmo de ant
 
 ### Causa de morte: quanto se ganharia sem ela
 
-O pacote guarda a causa básica do óbito (campo `CAUSABAS` do SIM, os três primeiros caracteres do código da CID-10) e calcula a tábua de vida **com a causa eliminada**. Em cada faixa etária, a taxa de mortalidade sem a causa é a taxa total menos a taxa da causa, e nunca fica abaixo de zero. Os grupos prontos são `neoplasias` (C00 a D48), `circulatorias` (I00 a I99), `respiratorias` (J00 a J99) e `externas` (V01 a Y98). Também vale um intervalo escrito por você, como `I20-I25`.
+O pacote guarda a causa básica do óbito (campo `CAUSABAS` do SIM, os três primeiros caracteres do código da CID-10) e calcula a tábua de vida **com a causa eliminada**. Em cada faixa etária, a taxa de mortalidade sem a causa é a taxa total menos a taxa da causa, e nunca fica abaixo de zero. Os grupos prontos são `neoplasias` (C00 a D48), `circulatorias` (I00 a I99), `respiratorias` (J00 a J99) e `externas` (V01 a Y98). Dentro das causas externas, há três subgrupos: `transporte` (acidentes de transporte, V01 a V99), `suicidios` (lesões autoprovocadas intencionalmente, X60 a X84) e `agressoes` (X85 a Y09). O grupo `homicidios` junta agressões (X85 a Y09), eventos de intenção indeterminada por arma de fogo (Y22 a Y24) e intervenções legais (Y35), a definição usada em estudos brasileiros de homicídio, como Soares Filho et al. (Ciência & Saúde Coletiva, 2020). Também vale um intervalo escrito por você, como `I20-I25`.
 
 ```python
 from mosaico_sus.expectativa import expectativa_de_vida
@@ -234,7 +234,7 @@ Os resultados descrevem **territórios e grupos populacionais**, não indivíduo
 
 A qualidade dos indicadores depende da cobertura e da qualidade dos registros de óbitos e das estimativas populacionais. Os intervalos de confiança implementados são **condicionais à população observada**: representam a variação de contagens de óbitos no modelo de Poisson com os **denominadores (pessoas-ano) fixos**. Não incorporam a incerteza das estimativas populacionais, da cobertura ou do sub-registro, e por isso tendem a ser mais estreitos que a incerteza total, sobretudo em áreas pequenas e em anos distantes do censo.
 
-A decomposição por causa (`decompor_por_causa`) é **descritiva**: é uma alocação proporcional das contribuições por idade de Arriaga, **não** a decomposição clássica de Arriaga por causa, e **não** deve receber interpretação causal. O mesmo vale para `ganho_e0` da causa eliminada.
+A decomposição por causa (`decompor_por_causa`) segue o método padrão de Arriaga por idade e causa, mas o resultado é **descritivo** e **não** deve receber interpretação causal. O mesmo vale para `ganho_e0` da causa eliminada.
 
 A supressão reduz a exposição de resultados instáveis em áreas pequenas, mas não substitui uma avaliação completa de risco de divulgação para cada contexto de publicação.
 
@@ -260,15 +260,22 @@ causa em relação à diferença da taxa total na mesma faixa. Quando a
 diferença da taxa total é nula ou quase nula, a contribuição é registrada
 separadamente em `residuo_alocacao`.
 
-Trata-se de uma alocação proporcional **descritiva**. Ela **não corresponde
-à decomposição clássica de Arriaga por causa** e não deve ser apresentada
-como tal: as taxas de "outras" causas são obtidas por diferença (total menos
-as quatro causas, truncada em zero), as faixas sem diferença na taxa total
-vão para `residuo_alocacao`, e o resultado não foi validado contra uma
-implementação de referência da decomposição por causa. Ela também **não deve
-receber interpretação causal**: uma parcela grande de uma causa não significa
-que mudar aquela causa produziria aquela diferença de e0. Causas que variam
-em sentidos opostos podem apresentar parcelas negativas ou superiores a 100%.
+Esta é a decomposição de Arriaga por idade e causa, na forma padrão da
+literatura (Arriaga, 1989; Preston, Heuveline e Guillot, 2001). Dois
+detalhes de implementação: as taxas de "outras" causas são obtidas por
+diferença (total menos as quatro causas; uma diferença negativa além da
+tolerância numérica é erro), e as faixas sem diferença na taxa total, em
+que a fórmula não se aplica, vão para `residuo_alocacao`. O teste
+`tests/test_arriaga_por_causa_referencia.py` compara o resultado com a
+decomposição contínua de Horiuchi, Wilmoth e Pletcher (2008), um método
+independente, calculada sobre a mesma tábua de vida: para uma diferença de
+cerca de 2 anos em e0, as parcelas por causa dos dois métodos ficam a menos
+de 0,05 ano uma da outra.
+
+O resultado é **descritivo** e **não deve receber interpretação causal**:
+uma parcela grande de uma causa não significa que mudar aquela causa
+produziria aquela diferença de e0. Causas que variam em sentidos opostos
+podem apresentar parcelas negativas ou superiores a 100%.
 
 A API recebe as contribuições por idade e as taxas de mortalidade
 específicas e totais dos dois territórios. O resultado pode ser exportado

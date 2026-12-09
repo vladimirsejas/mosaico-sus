@@ -1,9 +1,15 @@
 
-"""Alocação proporcional da decomposição de Arriaga por causa de morte.
+"""Decomposição de Arriaga por causa de morte.
 
-Método descritivo de alocação proporcional. Não corresponde à
-decomposição clássica de Arriaga por causa e não deve receber
-interpretação causal.
+Reparte a contribuição de cada faixa etária, obtida com a decomposição de
+Arriaga por idade, entre as causas de morte na proporção da diferença das
+taxas específicas de cada causa em relação à diferença das taxas totais.
+É o método padrão de decomposição por idade e causa (Arriaga, 1989;
+Preston, Heuveline e Guillot, 2001). O teste
+tests/test_arriaga_por_causa_referencia.py o compara com a decomposição
+contínua de Horiuchi, Wilmoth e Pletcher (2008).
+
+O resultado é descritivo e não deve receber interpretação causal.
 """
 
 from math import fsum, isfinite
@@ -74,8 +80,10 @@ def decompor_por_causa(
     diferença das taxas por causa. Quando a diferença total de taxas
     é zero ou quase zero, a contribuição vai para residuo_alocacao.
 
-    A alocação é descritiva. Parcelas negativas ou superiores a 100%
-    podem ocorrer quando causas atuam em sentidos opostos.
+    É a decomposição de Arriaga por causa (Arriaga, 1989; Preston,
+    Heuveline e Guillot, 2001). O resultado é descritivo e não deve receber
+    interpretação causal. Parcelas negativas ou superiores a 100% podem
+    ocorrer quando causas atuam em sentidos opostos.
     """
     if not isinstance(contribuicoes_idade, (list, tuple)):
         raise ValueError("contribuicoes_idade deve ser uma sequência")

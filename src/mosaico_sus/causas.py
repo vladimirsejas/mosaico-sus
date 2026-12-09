@@ -8,13 +8,37 @@ CAUSAS = {
     "circulatorias": ("I00", "I99"),
     "respiratorias": ("J00", "J99"),
     "externas": ("V01", "Y98"),
+    # Subgrupos das causas externas (capítulo XX da CID-10).
+    "transporte": ("V01", "V99"),     # acidentes de transporte
+    "suicidios": ("X60", "X84"),      # lesões autoprovocadas intencionalmente
+    "agressoes": ("X85", "Y09"),      # agressões
+}
+
+# Grupos formados por mais de um intervalo. "homicidios" segue a definição
+# usada em estudos brasileiros de homicídio (por exemplo, Soares Filho et al.,
+# Ciência & Saúde Coletiva, 2020): agressões (X85-Y09), eventos de intenção
+# indeterminada por arma de fogo (Y22-Y24) e intervenções legais (Y35).
+GRUPOS_COMPOSTOS = {
+    "homicidios": (("X85", "Y09"), ("Y22", "Y24"), ("Y35", "Y35")),
 }
 
 
+def _nomes_validos():
+    return ", ".join(sorted(list(CAUSAS) + list(GRUPOS_COMPOSTOS)))
+
+
 def intervalo_da_causa(causa):
-    """Devolve (inicio, fim) para um nome de grupo ou um intervalo 'I00-I99'."""
+    """Devolve (inicio, fim) para um nome de grupo ou um intervalo 'I00-I99'.
+
+    Grupos compostos (como "homicidios") têm mais de um intervalo: use
+    intervalos_da_causa para eles.
+    """
     if causa in CAUSAS:
         return CAUSAS[causa]
+    if causa in GRUPOS_COMPOSTOS:
+        raise ValueError(
+            "%r reúne mais de um intervalo; use intervalos_da_causa" % (causa,)
+        )
     partes = str(causa).upper().split("-")
     if len(partes) == 2 and all(len(p) == 3 for p in partes):
         inicio, fim = partes
@@ -22,8 +46,15 @@ def intervalo_da_causa(causa):
             return inicio, fim
     raise ValueError(
         "grupo de causa inválido: %r (use %s ou um intervalo como 'I00-I99')"
-        % (causa, ", ".join(sorted(CAUSAS)))
+        % (causa, _nomes_validos())
     )
+
+
+def intervalos_da_causa(causa):
+    """Devolve a lista de intervalos (inicio, fim) de um grupo ou intervalo."""
+    if causa in GRUPOS_COMPOSTOS:
+        return list(GRUPOS_COMPOSTOS[causa])
+    return [intervalo_da_causa(causa)]
 
 
 _PREFIXO = re.compile(r"^[A-Z]\d{2,3}$")
@@ -36,7 +67,7 @@ def prefixo_da_causa(causa):
     'B34' pega B340 a B349 e 'B342' pega só B342.
     """
     texto = str(causa).strip().upper()
-    if causa not in CAUSAS and _PREFIXO.match(texto):
+    if causa not in CAUSAS and causa not in GRUPOS_COMPOSTOS and _PREFIXO.match(texto):
         return texto
     return None
 
@@ -50,7 +81,7 @@ def tamanho_da_causa(causa):
 def validar_causa(causa):
     """Levanta ValueError se causa não for um grupo, um intervalo ou um prefixo."""
     if prefixo_da_causa(causa) is None:
-        intervalo_da_causa(causa)
+        intervalos_da_causa(causa)
 
 
 def causa_no_intervalo(codigo, intervalo):
@@ -75,10 +106,10 @@ def filtrar_por_causa(contagens, causa):
                 chave = (municipio, sexo, grupo)
                 saida[chave] = saida.get(chave, 0) + total
         return saida
-    intervalo = intervalo_da_causa(causa)
+    intervalos = intervalos_da_causa(causa)
     saida = {}
     for (municipio, sexo, grupo, codigo), total in contagens.items():
-        if causa_no_intervalo(codigo, intervalo):
+        if any(causa_no_intervalo(codigo, intervalo) for intervalo in intervalos):
             chave = (municipio, sexo, grupo)
             saida[chave] = saida.get(chave, 0) + total
     return saida
