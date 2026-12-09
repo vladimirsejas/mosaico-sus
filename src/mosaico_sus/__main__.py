@@ -8,6 +8,7 @@ from .expectativa import expectativa_de_vida
 from .censo import urbanizacao
 from .covariaveis import estrutura_etaria, pib_per_capita
 from .qualidade import qualidade_do_registro
+from .taxas import taxa_por_causa
 
 
 def main(argv=None):
@@ -16,7 +17,8 @@ def main(argv=None):
     parser.add_argument("--anos", default=None, help="Faixa, por exemplo 2015-2019")
     parser.add_argument("--ano-inicial", type=int, default=None, help="Alternativa a --anos: primeiro ano")
     parser.add_argument("--ano-final", type=int, default=None, help="Alternativa a --anos: último ano")
-    parser.add_argument("--nivel", choices=("municipio", "microrregiao", "uf", "brasil"), required=True)
+    parser.add_argument("--nivel", choices=("municipio", "microrregiao", "uf", "brasil", "porte"), required=True,
+                        help="porte (classes de tamanho dos municípios) só com --taxa")
     parser.add_argument("--sexo", choices=("1", "2", "0"), default=None,
                         help="1 homens, 2 mulheres, 0 ambos somados; sem a opção, uma linha por sexo")
     parser.add_argument("--saida", required=True, help="Arquivo CSV de saída")
@@ -44,6 +46,10 @@ def main(argv=None):
     parser.add_argument("--estrutura-etaria", action="store_true",
                         help="Em vez da tábua de vida, grava a proporção de pessoas e de homens de 15 a "
                              "29 anos na população, por período")
+    parser.add_argument("--taxa", action="store_true",
+                        help="Em vez da tábua de vida, grava a taxa bruta e a padronizada por idade "
+                             "(método direto, padrão Brasil 2010) da --causa, por 100 mil, com IC 95%%; "
+                             "aceita também --nivel porte")
     args = parser.parse_args(argv)
     if args.urbanizacao:
         if args.causa is not None or args.qualidade or args.sexo is not None:
@@ -57,9 +63,21 @@ def main(argv=None):
         anos = "%d-%d" % (args.ano_inicial, args.ano_final)
     elif args.ano_inicial is not None or args.ano_final is not None:
         parser.error("use --anos ou --ano-inicial/--ano-final, não os dois")
-    escolhidos = [n for n in ("qualidade", "pib", "estrutura_etaria") if getattr(args, n)]
+    escolhidos = [n for n in ("qualidade", "pib", "estrutura_etaria", "taxa") if getattr(args, n)]
     if len(escolhidos) > 1:
-        parser.error("use só uma entre --qualidade, --pib e --estrutura-etaria")
+        parser.error("use só uma entre --qualidade, --pib, --estrutura-etaria e --taxa")
+    if args.nivel == "porte" and not args.taxa:
+        parser.error("--nivel porte só funciona com --taxa")
+    if args.taxa:
+        if args.causa is None:
+            parser.error("--taxa precisa de --causa (por exemplo --causa homicidios)")
+        if args.simulacoes is not None or args.metadados is not None:
+            parser.error("--taxa não aceita --simulacoes nem --metadados")
+        linhas = taxa_por_causa(
+            args.uf, anos, args.nivel, args.causa, args.sexo, pasta_cache=args.cache,
+            periodos_incompletos="incluir" if args.incluir_periodos_incompletos else "excluir")
+        _gravar(linhas, args)
+        return
     if args.pib or args.estrutura_etaria:
         if args.causa is not None or args.sexo is not None or args.simulacoes is not None \
                 or args.metadados is not None:

@@ -63,6 +63,14 @@ Unidades territoriais abaixo dos limites configurados de óbitos ou população 
 
 ## O que o código faz por dentro
 
+### Taxas por causa, brutas e padronizadas por idade (`taxas.py`)
+
+`taxa_por_causa(ufs, anos, nivel, causa, sexo=None, pasta_cache=None, periodos_incompletos="excluir", padrao=None)` calcula, por território, período e sexo, a taxa bruta e a taxa padronizada por idade pelo método direto, por 100 mil pessoas-ano, de qualquer causa aceita em `causa=` (por exemplo `homicidios`). A população padrão é, por padrão, a do Brasil em 2010 (POPSVS, ambos os sexos, as 18 faixas da tábua de vida); outra pode ser passada em `padrao=`. Os intervalos de 95% são exatos de Poisson (Garwood) para a taxa bruta e de Dobson et al. (1991) para a padronizada. Além dos níveis de sempre, aceita `nivel="porte"`, que agrupa os municípios pela população média no período (até 50 mil, de 50 mil a 100 mil e acima de 100 mil habitantes; outros limites em `limites_porte=`). É a medida e o recorte usados por Soares Filho et al. (2020) para estudar a interiorização do homicídio. Pela linha de comando, use `--taxa` com `--causa`:
+
+```
+python -m mosaico_sus --uf AC AM --anos 2015-2019 --nivel porte --sexo 0 --taxa --causa homicidios --saida taxas.csv
+```
+
 ### Qualidade do registro (`qualidade.py`)
 
 `qualidade_do_registro(ufs, anos, nivel, sexo=None, pasta_cache=None, periodos_incompletos="excluir")` mede a qualidade da causa básica no SIM por território, período e sexo, usando as mesmas contagens da tábua de vida (óbitos com sexo, idade e município de residência válidos). Cada linha traz as contagens `obitos`, `mal_definidas` (R00-R99), `externas` (V01-Y98), `indeterminadas` (Y10-Y34) e `arma_indeterminada` (Y22-Y24), e três proporções com intervalo de 95% de Wilson (`_ic_inf` e `_ic_sup`): `prop_mal_definidas`, sobre todos os óbitos; `prop_indeterminadas_externas` e `prop_arma_indeterminada_externas`, sobre as causas externas. Unidades com menos de 100 óbitos no período ficam com as proporções vazias e `suprimido_por="obitos"`. Essas medidas servem para checar se diferenças em indicadores de violência entre territórios ou períodos podem vir de mudanças na qualidade do registro. Pela linha de comando, use `--qualidade`:
