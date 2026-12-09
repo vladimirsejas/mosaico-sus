@@ -62,10 +62,10 @@ def test_validacao_e_tamanho():
 
 def test_expectativa_de_vida_com_prefixo_de_quatro_caracteres(monkeypatch, tmp_path):
     exp = _ambiente(monkeypatch)       # registros sintéticos incluem I219 e I10
-    linhas = exp.expectativa_de_vida("AC", "2015", "municipio", "1", pasta_cache=tmp_path,
+    linhas = exp.expectativa_de_vida("AC", "2015", "municipio", "1", pasta_cache=tmp_path, periodos_incompletos="incluir",
                                      causa="I219")
     assert linhas[0]["obitos_causa"] == 1
     assert linhas[0]["obitos"] == 5
-    tres = exp.expectativa_de_vida("AC", "2015", "municipio", "1", pasta_cache=tmp_path,
+    tres = exp.expectativa_de_vida("AC", "2015", "municipio", "1", pasta_cache=tmp_path, periodos_incompletos="incluir",
                                    causa="I21")
     assert tres[0]["obitos_causa"] == 1

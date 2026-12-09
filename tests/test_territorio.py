@@ -1,6 +1,9 @@
 from mosaico_sus.territorio import agregar
 
 
+# Os dados sintéticos têm só 2015 e 2016; estes testes tratam da agregação
+# territorial e usam periodos_incompletos="incluir" para manter o período
+# parcial (o padrão, desde a 0.11.0, só calcula períodos completos).
 def _dados_sinteticos():
     cad = {
         "100001": {"micro": "M1", "uf": "11"},
@@ -20,22 +23,22 @@ def _dados_sinteticos():
 
 def test_agrega_municipios():
     cont, pop, cad = _dados_sinteticos()
-    r = agregar(cont, pop, cad, "municipio")
+    r = agregar(cont, pop, cad, "municipio", periodos_incompletos="incluir")
     assert len(r) == 6
     assert {x["codigo"] for x in r} == set(cad)
 
 
 def test_agrega_microrregioes():
     cont, pop, cad = _dados_sinteticos()
-    r = agregar(cont, pop, cad, "microrregiao")
+    r = agregar(cont, pop, cad, "microrregiao", periodos_incompletos="incluir")
     assert {x["codigo"] for x in r} == {"M1", "M2"}
     assert all(x["obitos"] == sum(4 * (20 + i) for i in range(18)) for x in r if x["codigo"] == "M1")
 
 
 def test_agrega_uf_e_brasil():
     cont, pop, cad = _dados_sinteticos()
-    ufs = agregar(cont, pop, cad, "uf")
-    brasil = agregar(cont, pop, cad, "brasil")
+    ufs = agregar(cont, pop, cad, "uf", periodos_incompletos="incluir")
+    brasil = agregar(cont, pop, cad, "brasil", periodos_incompletos="incluir")
     assert {x["codigo"] for x in ufs} == {"11", "12"}
     assert {x["codigo"] for x in brasil} == {"BR"}
 
@@ -44,5 +47,5 @@ def test_marca_unidade_instavel():
     cont, pop, cad = _dados_sinteticos()
     for chave in list(cont):
         cont[chave] = 1
-    r = agregar(cont, pop, cad, "municipio")
+    r = agregar(cont, pop, cad, "municipio", periodos_incompletos="incluir")
     assert all(x["instavel"] for x in r)

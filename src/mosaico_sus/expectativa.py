@@ -13,7 +13,10 @@ from .datasus import (
 from .cobertura import verificar_cobertura
 from .causas import filtrar_por_causa, tamanho_da_causa, validar_causa
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO, suprimir
-from .territorio import SEMENTE, SIMULACOES, agregar
+from .territorio import (
+    SEMENTE, SIMULACOES, agregar, periodos_incompletos_dos_anos,
+    validar_periodos_incompletos,
+)
 
 COD_UF = {
     "RO": "11", "AC": "12", "AM": "13", "RR": "14", "PA": "15", "AP": "16", "TO": "17",
@@ -54,7 +57,8 @@ def _ler_cache(caminho, cache):
     return bruto
 
 
-def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None):
+def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None,
+                        periodos_incompletos="excluir"):
     """Baixa dados públicos e devolve indicadores agregados em linhas CSV.
 
     ufs aceita uma sigla ou uma sequência de siglas. anos aceita uma faixa
@@ -71,6 +75,15 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
 
     sexo="0" soma os dois sexos e devolve uma linha por território com
     sexo "0" (ambos); None continua devolvendo uma linha por sexo.
+
+    Os resultados saem pelos períodos de territorio.PERIODOS. Um período só
+    é calculado quando todos os seus anos foram pedidos
+    (periodos_incompletos="excluir", o padrão; os descartados geram um
+    UserWarning). periodos_incompletos="incluir" volta ao comportamento
+    anterior à 0.11.0, calculando também períodos com parte dos anos (por
+    exemplo, anos="2019" sai com periodo "2015-2019"); as colunas
+    anos_periodo e periodo_completo mostram os anos realmente usados.
+    Anos repetidos são rejeitados.
     """
     if isinstance(ufs, str):
         ufs = [ufs]
@@ -83,6 +96,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     filtro_sexo = None if sexo in (None, "0") else sexo
     if causa is not None:
         validar_causa(causa)
+    validar_periodos_incompletos(periodos_incompletos)
     lista_anos = _anos(anos)
     if not lista_anos or any(a < 1979 or a > 2100 for a in lista_anos):
         raise ValueError("faixa de anos inválida")
@@ -132,7 +146,19 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     for aviso in verificar_cobertura(lista_anos, len(municipios), com_obitos, com_populacao):
         warnings.warn("cobertura: " + aviso, UserWarning, stacklevel=2)
 
-    linhas = agregar(contagens, populacao, cadastro, nivel, contagens_causa, ambos_sexos=(sexo == "0"))
+    with warnings.catch_warnings():
+        # O aviso de períodos incompletos é emitido abaixo, já no nível desta função.
+        warnings.filterwarnings("ignore", message="períodos incompletos", category=UserWarning)
+        linhas = agregar(contagens, populacao, cadastro, nivel, contagens_causa,
+                         ambos_sexos=(sexo == "0"), periodos_incompletos=periodos_incompletos)
+    incompletos = periodos_incompletos_dos_anos(lista_anos)
+    if incompletos and periodos_incompletos == "excluir":
+        warnings.warn(
+            "períodos incompletos não calculados: "
+            + "; ".join("%s (faltam %s)" % (nome, ", ".join(map(str, faltam)))
+                        for nome, _, faltam in incompletos)
+            + ". Peça todos os anos do período ou use periodos_incompletos='incluir'.",
+            UserWarning, stacklevel=2)
     linhas = suprimir(linhas)
     if causa is not None:
         for linha in linhas:
@@ -141,13 +167,14 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     return [{k: v for k, v in linha.items() if k not in campos_ocultos} for linha in linhas]
 
 
-def procedencia(ufs, anos, nivel, sexo=None, causa=None):
+def procedencia(ufs, anos, nivel, sexo=None, causa=None, periodos_incompletos="excluir"):
     """Descreve de onde vieram os dados e com quais parâmetros foram calculados.
 
     Não baixa nada. Aceita os mesmos argumentos de expectativa_de_vida.
     """
     if isinstance(ufs, str):
         ufs = [ufs]
+    validar_periodos_incompletos(periodos_incompletos)
     return {
         "fontes": {
             "SIM": {"servidor": SERVIDOR, "caminho": CAMINHO_SIM,
@@ -168,6 +195,7 @@ def procedencia(ufs, anos, nivel, sexo=None, causa=None):
             if causa else None
         ),
         "supressao": {"minimo_obitos": MINIMO_OBITOS, "minimo_populacao": MINIMO_POPULACAO},
+        "periodos_incompletos": periodos_incompletos,
         "simulacoes": SIMULACOES,
         "semente": SEMENTE,
     }

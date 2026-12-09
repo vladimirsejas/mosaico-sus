@@ -71,11 +71,11 @@ def test_agregar_padrao_nao_muda_e_ambos_soma_sexos():
 
 def test_expectativa_de_vida_sexo_zero(monkeypatch, tmp_path):
     exp = _ambiente(monkeypatch)
-    linhas = exp.expectativa_de_vida("AC", "2015", "municipio", "0", pasta_cache=tmp_path)
+    linhas = exp.expectativa_de_vida("AC", "2015", "municipio", "0", pasta_cache=tmp_path, periodos_incompletos="incluir")
     assert [l["sexo"] for l in linhas] == ["0"]
     assert linhas[0]["obitos"] == 7        # 5 óbitos masculinos + 2 femininos
     with pytest.raises(ValueError):
-        exp.expectativa_de_vida("AC", "2015", "municipio", "3", pasta_cache=tmp_path)
+        exp.expectativa_de_vida("AC", "2015", "municipio", "3", pasta_cache=tmp_path, periodos_incompletos="incluir")
 
 
 def test_linha_de_comando_aceita_sexo_zero(monkeypatch, tmp_path):

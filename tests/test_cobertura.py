@@ -20,11 +20,11 @@ def test_aviso_nao_muda_resultado_nem_levanta_erro(monkeypatch, tmp_path):
     # CADMUN sintético tem 1 município e dados completos: sem avisos
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        limpo = exp.expectativa_de_vida("AC", "2015", "municipio", "1", pasta_cache=tmp_path)
+        limpo = exp.expectativa_de_vida("AC", "2015", "municipio", "1", pasta_cache=tmp_path, periodos_incompletos="incluir")
     # forçar aviso: mais municípios esperados do que com dados
     monkeypatch.setattr(exp, "verificar_cobertura", lambda *a, **k: ["teste"])
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
-        igual = exp.expectativa_de_vida("AC", "2015", "municipio", "1", pasta_cache=tmp_path)
+        igual = exp.expectativa_de_vida("AC", "2015", "municipio", "1", pasta_cache=tmp_path, periodos_incompletos="incluir")
     assert igual == limpo
     assert any("cobertura: teste" in str(x.message) for x in w)
