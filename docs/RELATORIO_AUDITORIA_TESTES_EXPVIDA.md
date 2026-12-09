@@ -4,7 +4,7 @@
 **Repositório:** \`vladimirsejas/mosaico-sus\`  
 **Branch:** \`expvida-bateria-90\`  
 **Commit auditado:** \`ab6566e2e966377cd5007aadddd077cc10bdf1d8\`  
-**Workflow:** [GitHub Actions — execução 48233732861](https://github.com/vladimirsejas/mosaico-sus/actions/runs/48233732861)
+**Workflow:** [GitHub Actions — execução 48233922098](https://github.com/vladimirsejas/mosaico-sus/actions/runs/48233732861)
 
 ## Resultado automatizado
 
@@ -12,8 +12,8 @@ A suíte executou com sucesso em Python 3.9 e Python 3.12.
 
 | Indicador | Python 3.9 | Python 3.12 |
 |---|---:|---:|
-| Cobertura total (linhas + ramificações) | 91,14% | 91,22% |
-| Testes aprovados | 261 | 261 |
+| Cobertura total (linhas + ramificações) | 91,37% | 91,45% |
+| Testes aprovados | 263 | 263 |
 | Testes de rede excluídos | 4 | 4 |
 | Resultado do job | sucesso | sucesso |
 
