@@ -86,10 +86,11 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     como "2015-2019" ou uma sequência de anos. O cache padrão fica no
     diretório temporário do sistema, nunca dentro do repositório.
 
-    causa (opcional) é um grupo de causa da CID-10: um nome de causas.CAUSAS,
-    um intervalo como "I00-I99", um prefixo de 3 ou 4 caracteres como "B34"
-    ou "B342", ou uma sequência de intervalos (por exemplo,
-    (("X85", "Y09"), ("Y22", "Y24"), ("Y35", "Y35"))). Com ela, o e0 e os demais indicadores
+    causa (opcional) é um grupo de causa da CID-10: um nome de causas.CAUSAS
+    ou causas.GRUPOS_COMPOSTOS (como "homicidios"), uma sequência de intervalos
+    (por exemplo, (("X85", "Y09"), ("Y22", "Y24"), ("Y35", "Y35"))),
+    um intervalo de categorias como "I00-I99" ou um prefixo de 3 ou 4
+    caracteres como "B34" ou "B342" (todos os códigos que começam com ele). Com ela, o e0 e os demais indicadores
     continuam sendo os do total e as linhas ganham obitos_causa, e0_sem_causa
     (tábua com a causa eliminada: taxa total menos taxa da causa, nunca
     abaixo de zero) e ganho_e0 (e0 sem a causa menos e0 total), com
