@@ -43,8 +43,8 @@ def test_sortear_poisson_cobre_regimes_e_limites():
     rng = RNG()
     assert sortear_poisson(0, rng) == 0
     assert sortear_poisson(-2, rng) == 0
-    assert sortear_poisson(1, RNG(aleatorio=0.99)) == 0
-    assert sortear_poisson(1, RNG(aleatorio=0.01)) == 1
+    assert sortear_poisson(1, RNG(aleatorio=0.0)) == 0
+    assert sortear_poisson(1, RNG(aleatorio=0.5)) == 1
     grande = RNG(normal=35.6)
     assert sortear_poisson(40, grande) == 36
     assert grande.parametros == (40, 40 ** 0.5)
