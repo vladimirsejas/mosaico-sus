@@ -128,3 +128,18 @@ def test_suprime_tabuas_nao_calculaveis(ambiente, tmp_path, monkeypatch):
     assert linhas
     assert all(l["suprimido_por"] == "tabua_nao_calculavel" for l in linhas)
     assert all(l["residuo"] is None for l in linhas)
+
+
+@pytest.mark.parametrize("codigo, esperado", [
+    ("B342", "covid"), ("B343", "infecciosas"), ("U071", "covid"),
+    ("A00", "infecciosas"), ("B99", "infecciosas"), ("C00", "neoplasias"),
+    ("D48", "neoplasias"), ("D49", "outras"), ("I00", "circulatorias"),
+    ("I99", "circulatorias"), ("J00", "respiratorias"), ("J99", "respiratorias"),
+    ("R00", "mal_definidas"), ("R99", "mal_definidas"), ("V01", "transporte"),
+    ("V99", "transporte"), ("X84", "outras_externas"), ("X85", "homicidios"),
+    ("Y09", "homicidios"), ("Y10", "outras_externas"), ("Y22", "homicidios"),
+    ("Y24", "homicidios"), ("Y25", "outras_externas"), ("Y35", "homicidios"),
+    ("Y36", "outras_externas"), ("Y98", "outras_externas"),
+])
+def test_fronteiras_de_classificacao_cid(codigo, esperado):
+    assert grupo_da_causa(codigo) == esperado
