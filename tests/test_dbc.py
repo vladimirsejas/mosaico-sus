@@ -29,3 +29,39 @@ def test_le_dbf_montado_no_teste():
     assert (n, cab, reg) == (1, 32 + 2 * 32 + 1, 10)
     assert colunas == [("COD", 1, 7), ("N", 7, 10)]
     assert dados[cab + 1:cab + 7] == b"123456"
+
+
+def test_blast_rejeita_entrada_curta_e_cabecalho_invalido():
+    import pytest
+    from mosaico_sus.dbc import blast
+
+    with pytest.raises(ValueError, match="dados curtos"):
+        blast(b"")
+    with pytest.raises(ValueError, match="dados curtos"):
+        blast(b"\\x00")
+    with pytest.raises(ValueError, match="cabecalho"):
+        blast(b"\\x02\\x04")
+    with pytest.raises(ValueError, match="cabecalho"):
+        blast(b"\\x00\\x03")
+    with pytest.raises(ValueError, match="cabecalho"):
+        blast(b"\\x00\\x07")
+
+
+def test_blast_detecta_fluxo_literal_truncado():
+    import pytest
+    from mosaico_sus.dbc import blast
+
+    # Cabeçalho válido sem Huffman para literais; o fluxo termina antes do
+    # marcador final obrigatório e não pode ser aceito como DBF íntegro.
+    with pytest.raises(ValueError, match="incompleto"):
+        blast(b"\\x00\\x04")
+
+
+def test_le_dbf_rejeita_descritor_sem_terminador():
+    import pytest
+    from mosaico_sus.dbc import ler_dbf
+
+    dados = bytearray(dbf_minimo([("COD", "C", 6)], [("123456",)]))
+    dados[32 + 32] = 0x00
+    with pytest.raises((IndexError, struct.error, ValueError)):
+        ler_dbf(bytes(dados))
