@@ -71,6 +71,28 @@ Unidades territoriais abaixo dos limites configurados de óbitos ou população 
 python -m mosaico_sus --uf AC AM --anos 2015-2019 --nivel porte --sexo 0 --taxa --causa homicidios --saida taxas.csv
 ```
 
+### Decomposição por causa de cada território (`decomposicao_territorial.py`)
+
+`decomposicao_territorial(ufs, anos, nivel, sexo="0")` compara a tábua de vida de cada município, microrregião ou UF com a da referência (a soma das UFs pedidas; com as 27, o Brasil) e reparte a diferença de esperança de vida ao nascer entre dez grupos de causa mutuamente exclusivos: covid (B34.2 e U07), infecciosas, neoplasias, circulatórias, respiratórias, mal definidas, transporte, homicídios, outras externas e outras. Usa a decomposição de Arriaga por idade e causa, com a mesma regra de alocação de `decompor_por_causa` (o teste confere que as duas dão o mesmo resultado com os mesmos grupos). Cada linha traz `e0`, `e0_referencia`, `diferenca_e0`, uma coluna `contrib_<grupo>` por grupo e `residuo`; a soma fecha exatamente na diferença. O resultado é descritivo, sem interpretação causal. Pela linha de comando, use `--decomposicao`.
+
+### Desigualdade, persistência e convergência (`desigualdade.py`)
+
+Funções que recebem linhas do Mosaico por território. `indices_desigualdade(linhas, campo="e0")` mede, por período e sexo, a média, o desvio-padrão, o coeficiente de variação, o índice de Theil, a média dos territórios no quinto inferior e no superior da população (com diferença e razão) e a amplitude p90-p10. Quando as linhas trazem o intervalo do campo, também calcula o desvio-padrão corrigido (que desconta a variância do ruído de pequenos números) e intervalos de 95% por simulação paramétrica, com o viés do ruído descontado. A cobertura desses intervalos foi conferida por simulação. `persistencia(linhas, campo, periodo_inicial, periodo_final)` mede a correlação de postos de Spearman com intervalo, a matriz de transição entre quintis, a convergência beta (regressão da mudança sobre o valor inicial, com intervalo) e sua versão corrigida pela razão de confiabilidade, que desconta a convergência aparente criada pela regressão à média, além da convergência sigma. `contribuicao_para_desigualdade(linhas_da_decomposicao)` reparte a variância entre territórios da diferença de e0 entre os grupos de causa (as parcelas somam 1). Spearman, beta, desvio-padrão e Theil foram conferidos contra o SciPy e o statsmodels. Pela linha de comando:
+
+```
+python -m mosaico_sus.desigualdade indices --entrada e0_micro.csv --campo e0 --saida desigualdade.csv
+python -m mosaico_sus.desigualdade persistencia --entrada e0_micro.csv --inicial 2000-2004 --final 2022-2024 --saida persistencia.json
+python -m mosaico_sus.desigualdade contribuicao --entrada decomposicao.csv --saida contribuicao.csv
+```
+
+### Moran global e LISA por microrregião (`espacial.py`)
+
+`moran_global(valores, vizinhos)` e `lisa(valores, vizinhos)` medem a autocorrelação espacial de qualquer indicador por microrregião, com pesos padronizados na linha e inferência por 999 permutações (permutação condicional no LISA), com semente fixa. A vizinhança vem da malha oficial de microrregiões do IBGE (API de malhas, TopoJSON), baixada uma vez e guardada no cache: `vizinhos_microrregioes(contiguidade="rainha")` considera vizinhas as microrregiões com fronteira ou vértice em comum (`"torre"` exige fronteira). O LISA classifica cada microrregião em 0 (não significante), 1 (alto-alto), 2 (baixo-baixo), 3 (alto-baixo) e 4 (baixo-alto). Unidades sem valor ou sem vizinhos, como Fernando de Noronha, ficam de fora e são listadas. O I de Moran global e os I locais foram conferidos contra o PySAL (esda), com diferença numérica zero. Sobre um CSV do Mosaico no nível microrregião, por período, sexo e causa:
+
+```
+python -m mosaico_sus.espacial --entrada taxas.csv --campo taxa_padronizada --saida lisa.csv
+```
+
 ### Qualidade do registro (`qualidade.py`)
 
 `qualidade_do_registro(ufs, anos, nivel, sexo=None, pasta_cache=None, periodos_incompletos="excluir")` mede a qualidade da causa básica no SIM por território, período e sexo, usando as mesmas contagens da tábua de vida (óbitos com sexo, idade e município de residência válidos). Cada linha traz as contagens `obitos`, `mal_definidas` (R00-R99), `externas` (V01-Y98), `indeterminadas` (Y10-Y34) e `arma_indeterminada` (Y22-Y24), e três proporções com intervalo de 95% de Wilson (`_ic_inf` e `_ic_sup`): `prop_mal_definidas`, sobre todos os óbitos; `prop_indeterminadas_externas` e `prop_arma_indeterminada_externas`, sobre as causas externas. Unidades com menos de 100 óbitos no período ficam com as proporções vazias e `suprimido_por="obitos"`. Essas medidas servem para checar se diferenças em indicadores de violência entre territórios ou períodos podem vir de mudanças na qualidade do registro. Pela linha de comando, use `--qualidade`:

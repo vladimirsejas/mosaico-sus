@@ -7,6 +7,7 @@ from .exportacao import exportar_json
 from .expectativa import expectativa_de_vida
 from .censo import urbanizacao
 from .covariaveis import estrutura_etaria, pib_per_capita
+from .decomposicao_territorial import decomposicao_territorial
 from .qualidade import qualidade_do_registro
 from .taxas import taxa_por_causa
 
@@ -50,6 +51,9 @@ def main(argv=None):
                         help="Em vez da tábua de vida, grava a taxa bruta e a padronizada por idade "
                              "(método direto, padrão Brasil 2010) da --causa, por 100 mil, com IC 95%%; "
                              "aceita também --nivel porte")
+    parser.add_argument("--decomposicao", action="store_true",
+                        help="Em vez da tábua de vida, decompõe e0 de cada território menos e0 da "
+                             "referência (soma das UFs pedidas) por idade e grupo de causa (Arriaga)")
     args = parser.parse_args(argv)
     if args.urbanizacao:
         if args.causa is not None or args.qualidade or args.sexo is not None:
@@ -63,9 +67,18 @@ def main(argv=None):
         anos = "%d-%d" % (args.ano_inicial, args.ano_final)
     elif args.ano_inicial is not None or args.ano_final is not None:
         parser.error("use --anos ou --ano-inicial/--ano-final, não os dois")
-    escolhidos = [n for n in ("qualidade", "pib", "estrutura_etaria", "taxa") if getattr(args, n)]
+    escolhidos = [n for n in ("qualidade", "pib", "estrutura_etaria", "taxa", "decomposicao")
+                  if getattr(args, n)]
     if len(escolhidos) > 1:
-        parser.error("use só uma entre --qualidade, --pib, --estrutura-etaria e --taxa")
+        parser.error("use só uma entre --qualidade, --pib, --estrutura-etaria, --taxa e --decomposicao")
+    if args.decomposicao:
+        if args.causa is not None or args.simulacoes is not None or args.metadados is not None:
+            parser.error("--decomposicao não aceita --causa, --simulacoes nem --metadados")
+        linhas = decomposicao_territorial(
+            args.uf, anos, args.nivel, args.sexo or "0", pasta_cache=args.cache,
+            periodos_incompletos="incluir" if args.incluir_periodos_incompletos else "excluir")
+        _gravar(linhas, args)
+        return
     if args.nivel == "porte" and not args.taxa:
         parser.error("--nivel porte só funciona com --taxa")
     if args.taxa:
