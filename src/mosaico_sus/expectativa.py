@@ -173,6 +173,13 @@ def _populacao_do_ano(caminho, cache):
     return {(m, s): list(grupos) for m, s, grupos in dados["populacao"]}
 
 
+def _pasta_cache(pasta_cache):
+    """Pasta do cache: a escolhida ou mosaico_sus_cache no diretório temporário."""
+    cache = Path(pasta_cache) if pasta_cache else Path(tempfile.gettempdir()) / "mosaico_sus_cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    return cache
+
+
 def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None,
                         periodos_incompletos="excluir", simulacoes=SIMULACOES,
                         retornar_metadados=False):
@@ -230,8 +237,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     lista_anos = _anos(anos)
     if not lista_anos or any(a < 1979 or a > 2100 for a in lista_anos):
         raise ValueError("faixa de anos inválida")
-    cache = Path(pasta_cache) if pasta_cache else Path(tempfile.gettempdir()) / "mosaico_sus_cache"
-    cache.mkdir(parents=True, exist_ok=True)
+    cache = _pasta_cache(pasta_cache)
 
     cadastro_dbf = _ler_cache(CAMINHO_CADMUN, cache)
     cadastro = ler_cadmun(cadastro_dbf)

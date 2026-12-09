@@ -5,6 +5,7 @@ import csv
 
 from .exportacao import exportar_json
 from .expectativa import expectativa_de_vida
+from .qualidade import qualidade_do_registro
 
 
 def main(argv=None):
@@ -28,6 +29,10 @@ def main(argv=None):
                         help="Número de simulações de Poisson dos intervalos de 95%% (padrão 200, mínimo 20)")
     parser.add_argument("--metadados", default=None,
                         help="Arquivo JSON com registros descartados, períodos incompletos e parâmetros")
+    parser.add_argument("--qualidade", action="store_true",
+                        help="Em vez da tábua de vida, calcula a qualidade do registro: proporção de "
+                             "causas mal definidas (R00-R99) e de intenção indeterminada (Y10-Y34) "
+                             "entre as causas externas, com intervalos de 95%%")
     args = parser.parse_args(argv)
     anos = args.anos
     if anos is None:
@@ -36,6 +41,14 @@ def main(argv=None):
         anos = "%d-%d" % (args.ano_inicial, args.ano_final)
     elif args.ano_inicial is not None or args.ano_final is not None:
         parser.error("use --anos ou --ano-inicial/--ano-final, não os dois")
+    if args.qualidade:
+        if args.causa is not None or args.simulacoes is not None or args.metadados is not None:
+            parser.error("--qualidade não aceita --causa, --simulacoes nem --metadados")
+        linhas = qualidade_do_registro(
+            args.uf, anos, args.nivel, args.sexo, pasta_cache=args.cache,
+            periodos_incompletos="incluir" if args.incluir_periodos_incompletos else "excluir")
+        _gravar(linhas, args)
+        return
     opcoes = {}
     if args.cache is not None:
         opcoes["pasta_cache"] = args.cache
@@ -54,6 +67,10 @@ def main(argv=None):
     if metadados is not None:
         exportar_json(metadados, args.metadados)
         print("Arquivo gravado: " + args.metadados)
+    _gravar(linhas, args)
+
+
+def _gravar(linhas, args):
     if not linhas:
         mensagem = "Nenhum resultado calculável para os filtros informados."
         if not args.incluir_periodos_incompletos:

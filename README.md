@@ -63,6 +63,14 @@ Unidades territoriais abaixo dos limites configurados de óbitos ou população 
 
 ## O que o código faz por dentro
 
+### Qualidade do registro (`qualidade.py`)
+
+`qualidade_do_registro(ufs, anos, nivel, sexo=None, pasta_cache=None, periodos_incompletos="excluir")` mede a qualidade da causa básica no SIM por território, período e sexo, usando as mesmas contagens da tábua de vida (óbitos com sexo, idade e município de residência válidos). Cada linha traz as contagens `obitos`, `mal_definidas` (R00-R99), `externas` (V01-Y98), `indeterminadas` (Y10-Y34) e `arma_indeterminada` (Y22-Y24), e três proporções com intervalo de 95% de Wilson (`_ic_inf` e `_ic_sup`): `prop_mal_definidas`, sobre todos os óbitos; `prop_indeterminadas_externas` e `prop_arma_indeterminada_externas`, sobre as causas externas. Unidades com menos de 100 óbitos no período ficam com as proporções vazias e `suprimido_por="obitos"`. Essas medidas servem para checar se diferenças em indicadores de violência entre territórios ou períodos podem vir de mudanças na qualidade do registro. Pela linha de comando, use `--qualidade`:
+
+```
+python -m mosaico_sus --uf AC --anos 2015-2019 --nivel microrregiao --sexo 0 --qualidade --saida qualidade.csv
+```
+
 ### Download e cache
 
 Os arquivos são baixados do FTP `ftp.datasus.gov.br` pela função `baixar` (`datasus.py`). Se a conexão falhar, ela tenta de novo até 4 vezes, abrindo uma conexão nova a cada tentativa e esperando um pouco mais entre elas (5 s, 10 s, 15 s). Se o arquivo não existir no servidor (erro 550), devolve `None` na hora, sem repetir. Depois das 4 falhas, levanta um erro.
