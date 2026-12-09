@@ -100,3 +100,22 @@ def test_ler_dbf_identifica_campos_sem_registros():
     assert n == 0
     assert reg == 7
     assert colunas == [("COD", 1, 7)]
+
+
+def test_blast_literal_e_marcador_de_fim_com_tabelas_controladas(monkeypatch):
+    import mosaico_sus.dbc as dbc
+
+    # Tabela sintética: qualquer código de 15 bits representa o marcador.
+    # O teste exercita o caminho de literal e o encerramento do fluxo, sem
+    # fingir que substitui um arquivo DBC real de referência.
+    monkeypatch.setattr(dbc, "_T_LEN", [(15 << 4) | 15] * (1 << 15))
+    monkeypatch.setattr(dbc, "_M_LEN", (1 << 15) - 1)
+    base = list(dbc._BASE)
+    extra = list(dbc._EXTRA)
+    base[15] = 519
+    extra[15] = 8
+    monkeypatch.setattr(dbc, "_BASE", base)
+    monkeypatch.setattr(dbc, "_EXTRA", extra)
+
+    assert dbc.blast(bytes([0, 4, 1])) == b""
+    assert dbc.blast(bytes([0, 4, 0, 1])) == b"\x00"
