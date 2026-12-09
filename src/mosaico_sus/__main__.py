@@ -21,6 +21,13 @@ def main(argv=None):
     parser.add_argument("--causa", default=None,
                         help="Grupo de causa (neoplasias, circulatorias, respiratorias, externas) intervalo CID-10, como I00-I99, ou prefixo de 3 a 4 caracteres, como B342")
     parser.add_argument("--json", default=None, help="Arquivo JSON de saída adicional")
+    parser.add_argument("--incluir-periodos-incompletos", action="store_true",
+                        help="Calcula também períodos com parte dos anos (comportamento anterior à 0.11.0); "
+                             "as colunas anos_periodo e periodo_completo mostram os anos usados")
+    parser.add_argument("--simulacoes", type=int, default=None,
+                        help="Número de simulações de Poisson dos intervalos de 95%% (padrão 200, mínimo 20)")
+    parser.add_argument("--metadados", default=None,
+                        help="Arquivo JSON com registros descartados, períodos incompletos e parâmetros")
     args = parser.parse_args(argv)
     anos = args.anos
     if anos is None:
@@ -34,9 +41,25 @@ def main(argv=None):
         opcoes["pasta_cache"] = args.cache
     if args.causa is not None:
         opcoes["causa"] = args.causa
-    linhas = expectativa_de_vida(args.uf, anos, args.nivel, args.sexo, **opcoes)
+    if args.incluir_periodos_incompletos:
+        opcoes["periodos_incompletos"] = "incluir"
+    if args.simulacoes is not None:
+        opcoes["simulacoes"] = args.simulacoes
+    metadados = None
+    if args.metadados is not None:
+        opcoes["retornar_metadados"] = True
+        linhas, metadados = expectativa_de_vida(args.uf, anos, args.nivel, args.sexo, **opcoes)
+    else:
+        linhas = expectativa_de_vida(args.uf, anos, args.nivel, args.sexo, **opcoes)
+    if metadados is not None:
+        exportar_json(metadados, args.metadados)
+        print("Arquivo gravado: " + args.metadados)
     if not linhas:
-        raise SystemExit("Nenhum resultado calculável para os filtros informados.")
+        mensagem = "Nenhum resultado calculável para os filtros informados."
+        if not args.incluir_periodos_incompletos:
+            mensagem += (" Se os anos pedidos não completam nenhum período (por exemplo, um único ano),"
+                         " use --incluir-periodos-incompletos.")
+        raise SystemExit(mensagem)
     campos = list(dict.fromkeys(chave for linha in linhas for chave in linha))
     with open(args.saida, "w", newline="", encoding="utf-8") as arquivo:
         escritor = csv.DictWriter(arquivo, fieldnames=campos, extrasaction="ignore", delimiter=";")

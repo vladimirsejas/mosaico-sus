@@ -1,8 +1,9 @@
 
 """Alocação proporcional da decomposição de Arriaga por causa de morte.
 
-Método descritivo de alocação proporcional. Não representa uma
-decomposição clássica de Arriaga por causa nem prova causalidade.
+Método descritivo de alocação proporcional. Não corresponde à
+decomposição clássica de Arriaga por causa e não deve receber
+interpretação causal.
 """
 
 from math import fsum, isfinite

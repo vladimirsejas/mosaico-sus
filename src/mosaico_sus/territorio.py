@@ -1,5 +1,6 @@
 """Agregação de indicadores por município, microrregião, UF e Brasil."""
 
+import warnings
 from collections import defaultdict
 
 from .idades import NG
@@ -17,6 +18,9 @@ PERIODOS = {
 LIMITE_INSTAVEL = 100
 SIMULACOES = 200
 SEMENTE = 20261124
+# Com menos de 20 simulações válidas, intervalo_95 devolve NaN.
+MINIMO_SIMULACOES = 20
+PERIODOS_INCOMPLETOS = ("excluir", "incluir")
 CAMPOS_CAUSA = (
     "e0_sem_causa", "ganho_e0", "e0_sem_causa_ic_inf", "e0_sem_causa_ic_sup",
     "ganho_e0_ic_inf", "ganho_e0_ic_sup",
@@ -56,11 +60,58 @@ def _normalizar(contagens, populacao):
     return mortes, pessoas, sorted(anos), anual
 
 
-def _periodos_disponiveis(anos, anual):
+def validar_simulacoes(simulacoes):
+    """Confere o número de simulações de Poisson e o devolve como int."""
+    if isinstance(simulacoes, bool) or not isinstance(simulacoes, int):
+        raise ValueError("simulacoes deve ser um número inteiro")
+    if simulacoes < MINIMO_SIMULACOES:
+        raise ValueError("simulacoes deve ser pelo menos %d (com menos, o intervalo "
+                         "de 95%% não é calculado)" % MINIMO_SIMULACOES)
+    return simulacoes
+
+
+def validar_periodos_incompletos(valor):
+    if valor not in PERIODOS_INCOMPLETOS:
+        raise ValueError("periodos_incompletos deve ser 'excluir' (padrão) ou 'incluir'")
+    return valor
+
+
+def _periodos_disponiveis(anos, anual, periodos_incompletos="excluir"):
+    """Devolve {nome: anos usados} e a lista dos períodos incompletos.
+
+    Um período só é calculado quando todos os seus anos estão nos dados.
+    Com periodos_incompletos="incluir", os períodos com parte dos anos
+    também são calculados (comportamento anterior à versão 0.11.0).
+    """
     if not anual:
-        return {"periodo_total": ()}
-    return {nome: tuple(a for a in lista if a in anos)
-            for nome, lista in PERIODOS.items() if any(a in anos for a in lista)}
+        return {"periodo_total": ()}, []
+    presentes = set(anos)
+    disponiveis, incompletos = {}, []
+    for nome, lista in PERIODOS.items():
+        usados = tuple(a for a in lista if a in presentes)
+        if not usados:
+            continue
+        if len(usados) == len(lista):
+            disponiveis[nome] = usados
+        else:
+            incompletos.append((nome, usados))
+            if periodos_incompletos == "incluir":
+                disponiveis[nome] = usados
+    return disponiveis, incompletos
+
+
+def periodos_incompletos_dos_anos(anos):
+    """Lista (período, anos presentes, anos faltantes) dos períodos incompletos.
+
+    Útil para avisar o usuário antes ou depois do cálculo.
+    """
+    presentes = {int(a) for a in anos}
+    saida = []
+    for nome, lista in PERIODOS.items():
+        usados = tuple(a for a in lista if a in presentes)
+        if usados and len(usados) != len(lista):
+            saida.append((nome, usados, tuple(a for a in lista if a not in presentes)))
+    return saida
 
 
 def _unidade(municipio, cadastro, nivel):
@@ -82,7 +133,8 @@ def _juntar_sexos(dados):
     return junto
 
 
-def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sexos=False):
+def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sexos=False,
+            periodos_incompletos="excluir", simulacoes=SIMULACOES):
     """Agrega óbitos e população por território e período e calcula indicadores.
 
     contagens aceita chaves (município, sexo, grupo) ou
@@ -96,13 +148,34 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
 
     ambos_sexos=True soma óbitos e população dos dois sexos e devolve uma
     linha por território com sexo "0" (em vez de uma por sexo).
+
+    Com dados anuais, um período de PERIODOS só é calculado quando todos os
+    seus anos estão presentes (periodos_incompletos="excluir", o padrão); os
+    períodos descartados geram um UserWarning. Com
+    periodos_incompletos="incluir", períodos com parte dos anos também são
+    calculados, mantendo o nome do período (comportamento anterior à 0.11.0),
+    sem aviso: a escolha é explícita e cada linha traz periodo_completo.
+    Em ambos os casos, linhas com dados anuais trazem anos_periodo (anos
+    efetivamente somados) e periodo_completo.
+
+    simulacoes é o número de sorteios de Poisson dos intervalos de 95%
+    (padrão SIMULACOES = 200, com semente fixa SEMENTE).
     """
     if nivel not in ("municipio", "microrregiao", "uf", "brasil"):
         raise ValueError("nível territorial inválido")
+    validar_periodos_incompletos(periodos_incompletos)
+    simulacoes = validar_simulacoes(simulacoes)
     mortes, pessoas, anos, anual = _normalizar(contagens, populacao)
     if ambos_sexos:
         mortes, pessoas = _juntar_sexos(mortes), _juntar_sexos(pessoas)
-    periodos = _periodos_disponiveis(anos, anual)
+    periodos, incompletos = _periodos_disponiveis(anos, anual, periodos_incompletos)
+    if incompletos and periodos_incompletos == "excluir":
+        descricao = "; ".join("%s (anos presentes: %s)" % (nome, ", ".join(map(str, usados)))
+                              for nome, usados in incompletos)
+        if periodos_incompletos == "excluir":
+            warnings.warn("períodos incompletos não calculados: " + descricao
+                          + ". Use periodos_incompletos='incluir' para calculá-los "
+                          "com os anos disponíveis.", UserWarning, stacklevel=2)
     if contagens_causa is not None:
         mortes_causa = _normalizar(contagens_causa, {})[0]
         if ambos_sexos:
@@ -136,18 +209,21 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
                 "obitos": total_obitos, "pessoas_ano": sum(py),
                 "instavel": total_obitos < LIMITE_INSTAVEL,
             }
+            if anual:
+                linha["anos_periodo"] = ",".join(str(a) for a in anos_periodo)
+                linha["periodo_completo"] = len(anos_periodo) == len(PERIODOS[periodo])
             if contagens_causa is not None:
                 linha["obitos_causa"] = sum(c_unidade[(unidade, sexo)])
             t = tabua_de_vida(d, py, sexo)
             if t is not None:
                 linha.update(t)
-                ic = intervalo_e0(d, py, sexo, simulacoes=SIMULACOES, semente=SEMENTE)
+                ic = intervalo_e0(d, py, sexo, simulacoes=simulacoes, semente=SEMENTE)
                 if ic is not None:
                     linha["e0_ic_inf"] = ic["inferior"]
                     linha["e0_ic_sup"] = ic["superior"]
                 if contagens_causa is not None:
                     sc = intervalo_causa(c_unidade[(unidade, sexo)], d, py, sexo,
-                                         simulacoes=SIMULACOES, semente=SEMENTE)
+                                         simulacoes=simulacoes, semente=SEMENTE)
                     for campo in CAMPOS_CAUSA:
                         linha[campo] = sc[campo] if sc is not None else None
             else:

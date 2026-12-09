@@ -24,7 +24,7 @@ Brazilian public health and demographic analyses often require combining mortali
 
 Mosaico SUS packages this workflow as a reusable, tested Python library. It is intended for researchers, public health analysts, students, and public institutions that need reproducible territorial indicators without requiring a scientific Python stack. The library emphasizes transparent transformations, deterministic uncertainty simulation, tests with synthetic DBF fixtures, continuous integration, and documentation of methodological limitations.
 
-The indicators are ecological summaries. They describe populations in geographic areas and must not be interpreted as individual predictions or causal estimates.
+The indicators are ecological summaries. They describe populations in geographic areas and must not be interpreted as individual predictions or causal estimates. The confidence intervals are conditional on the observed population: only death counts are simulated, and the denominators (person-years) are held fixed, so the intervals exclude uncertainty in population estimates, coverage, and under-registration. The optional allocation of age-specific Arriaga contributions to causes of death is a descriptive proportional allocation; it does not correspond to the classical Arriaga decomposition by cause and should not be given a causal interpretation.
 
 # Software design
 
@@ -34,7 +34,7 @@ The life-table formulas and age-group constants were ported from the EXPVIDA pro
 
 # Functionality
 
-The high-level interface accepts one or more state abbreviations, a year range, a territorial aggregation level, and an optional sex filter. It downloads SIM and POPSVS files from the public DATASUS FTP service, parses the files in memory or in a user-selected cache directory, aggregates observations, calculates life-table indicators and confidence intervals, applies small-area suppression, and returns rows suitable for CSV export.
+The high-level interface accepts one or more state abbreviations, a year range, a territorial aggregation level, and an optional sex filter. It downloads SIM and POPSVS files from the public DATASUS FTP service, parses the files in memory or in a user-selected cache directory, aggregates observations, calculates life-table indicators and confidence intervals, applies small-area suppression, and returns rows suitable for CSV export. A predefined period is reported only when every one of its years is present; partial periods are computed only on explicit request and are flagged in the output. Optional metadata report how many death records were discarded and why.
 
 The test suite uses small DBF files assembled in memory and does not require network access. An external validation test for Acre in 2015–2019 is marked separately because it requires access to DATASUS and the published EXPVIDA reference result. GitHub Actions runs the offline tests on Python 3.9 and 3.12.
 

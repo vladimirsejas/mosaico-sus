@@ -1,6 +1,21 @@
 """Cálculo de tábuas de vida abreviadas."""
 
+from math import isfinite
+from numbers import Real
+
 from .idades import FAIXAS, INICIO, LARG
+
+
+def _validar_entrada(valores, nome, rotulo_negativo):
+    """Rejeita valores não numéricos, NaN, infinitos e negativos com mensagem clara."""
+    for indice, valor in enumerate(valores):
+        if isinstance(valor, bool) or not isinstance(valor, Real):
+            raise ValueError("%s[%d] não é numérico: %r" % (nome, indice, valor))
+        if not isfinite(valor):
+            raise ValueError("%s[%d] é %s; informe valores finitos"
+                             % (nome, indice, "NaN" if valor != valor else "infinito"))
+        if valor < 0:
+            raise ValueError("%s[%d] = %r: %s" % (nome, indice, valor, rotulo_negativo))
 
 
 def tabua_de_vida(obitos, pessoas_ano, sexo, faixa_final=80):
@@ -15,6 +30,12 @@ def tabua_de_vida(obitos, pessoas_ano, sexo, faixa_final=80):
     pessoas-ano dos dois sexos, e os coeficientes de nax das faixas 0 e 1-4,
     que são definidos por sexo, entram como a média dos coeficientes de homens
     e mulheres (convenção deste pacote; não vem do EXPVIDA).
+
+    Validação da entrada: óbitos e pessoas-ano precisam ser números finitos.
+    NaN, infinito, valores não numéricos, óbitos negativos e população
+    negativa levantam ValueError com a faixa problemática. População igual
+    a zero em alguma faixa não é erro: a tábua não é calculável e o
+    resultado é None (como antes; agregar() usa isso em áreas pequenas).
     """
     if sexo not in ("1", "2", "0"):
         raise ValueError("sexo deve ser '1' (homens), '2' (mulheres) ou '0' (ambos)")
@@ -25,6 +46,8 @@ def tabua_de_vida(obitos, pessoas_ano, sexo, faixa_final=80):
     PY = list(pessoas_ano)
     if len(D) != len(inicio) or len(PY) != len(inicio):
         raise ValueError("obitos e pessoas_ano devem ter %d grupos" % len(inicio))
+    _validar_entrada(D, "obitos", "óbitos não podem ser negativos")
+    _validar_entrada(PY, "pessoas_ano", "população não pode ser negativa")
     if any(p <= 0 for p in PY):
         return None
     return _tabua_referencia(D, PY, sexo, inicio, larg)

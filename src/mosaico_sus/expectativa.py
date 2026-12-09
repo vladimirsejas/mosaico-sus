@@ -13,7 +13,10 @@ from .datasus import (
 from .cobertura import verificar_cobertura
 from .causas import filtrar_por_causa, tamanho_da_causa, validar_causa
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO, suprimir
-from .territorio import SEMENTE, SIMULACOES, agregar
+from .territorio import (
+    SEMENTE, SIMULACOES, agregar, periodos_incompletos_dos_anos,
+    validar_periodos_incompletos, validar_simulacoes,
+)
 
 COD_UF = {
     "RO": "11", "AC": "12", "AM": "13", "RR": "14", "PA": "15", "AP": "16", "TO": "17",
@@ -24,12 +27,42 @@ COD_UF = {
 
 
 def _anos(valor):
+    """Converte "2015-2019", "2015" ou uma sequência de anos em tupla.
+
+    Anos repetidos (por exemplo [2015, 2015]) são rejeitados com ValueError:
+    cada ano deve ser pedido uma única vez.
+    """
     if isinstance(valor, str):
         partes = valor.split("-", 1)
         if len(partes) == 2:
             return tuple(range(int(partes[0]), int(partes[1]) + 1))
         return (int(valor),)
-    return tuple(int(x) for x in valor)
+    anos = tuple(int(x) for x in valor)
+    repetidos = sorted({a for a in anos if anos.count(a) > 1})
+    if repetidos:
+        raise ValueError("anos repetidos: " + ", ".join(map(str, repetidos))
+                         + " (informe cada ano uma única vez)")
+    return anos
+
+
+CAMPOS_DESCARTE = ("sexo", "idade", "municipio")
+
+
+def _novo_descarte():
+    return {"lidos": 0, "sexo": 0, "idade": 0, "municipio": 0,
+            "municipio_fora_das_ufs": 0, "descartados": 0, "por_arquivo": []}
+
+
+def _registrar_descarte(resumo, uf, ano, ignorados, fora):
+    """Soma os contadores de contar_obitos de um arquivo do SIM ao resumo."""
+    item = {"uf": uf, "ano": ano, "lidos": ignorados["total"]}
+    for campo in CAMPOS_DESCARTE:
+        item[campo] = ignorados[campo]
+    item["municipio_fora_das_ufs"] = fora
+    item["descartados"] = sum(ignorados[c] for c in CAMPOS_DESCARTE) + fora
+    resumo["por_arquivo"].append(item)
+    for campo in ("lidos", "municipio_fora_das_ufs", "descartados") + CAMPOS_DESCARTE:
+        resumo[campo] += item[campo]
 
 
 def _ler_cache(caminho, cache):
@@ -44,7 +77,9 @@ def _ler_cache(caminho, cache):
     return bruto
 
 
-def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None):
+def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None,
+                        periodos_incompletos="excluir", simulacoes=SIMULACOES,
+                        retornar_metadados=False):
     """Baixa dados públicos e devolve indicadores agregados em linhas CSV.
 
     ufs aceita uma sigla ou uma sequência de siglas. anos aceita uma faixa
@@ -61,6 +96,24 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
 
     sexo="0" soma os dois sexos e devolve uma linha por território com
     sexo "0" (ambos); None continua devolvendo uma linha por sexo.
+
+    Os resultados saem pelos períodos de territorio.PERIODOS. Um período só
+    é calculado quando todos os seus anos foram pedidos
+    (periodos_incompletos="excluir", o padrão; os descartados geram um
+    UserWarning). periodos_incompletos="incluir" volta ao comportamento
+    anterior à 0.11.0, calculando também períodos com parte dos anos (por
+    exemplo, anos="2019" sai com periodo "2015-2019"); as colunas
+    anos_periodo e periodo_completo mostram os anos realmente usados.
+    Anos repetidos são rejeitados.
+
+    simulacoes (padrão 200, mínimo 20) é o número de sorteios de Poisson
+    dos intervalos de 95%; a semente continua fixa.
+
+    retornar_metadados=True devolve (linhas, metadados), em que metadados
+    traz registros_descartados (registros do SIM lidos e descartados por
+    sexo, idade, município inválido ou município fora das UFs pedidas, no
+    total e por arquivo), periodos_incompletos, simulacoes e semente. O
+    padrão (False) devolve só as linhas, como antes.
     """
     if isinstance(ufs, str):
         ufs = [ufs]
@@ -73,6 +126,8 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     filtro_sexo = None if sexo in (None, "0") else sexo
     if causa is not None:
         validar_causa(causa)
+    validar_periodos_incompletos(periodos_incompletos)
+    simulacoes = validar_simulacoes(simulacoes)
     lista_anos = _anos(anos)
     if not lista_anos or any(a < 1979 or a > 2100 for a in lista_anos):
         raise ValueError("faixa de anos inválida")
@@ -89,6 +144,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     populacao = {}
     com_obitos = {}
     com_populacao = {}
+    descarte = _novo_descarte()
     for ano in lista_anos:
         bruto_pop = _ler_cache(CAMINHO_POP % (ano % 100), cache)
         pop_ano = ler_populacao(bruto_pop)
@@ -102,11 +158,11 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
             bruto_sim = _ler_cache(caminho, cache)
             dbf = dbc_para_dbf(bruto_sim)
             if causa is None:
-                cont_ano, _ = contar_obitos(dbf)
+                cont_ano, ignorados = contar_obitos(dbf)
                 com_obitos[ano] |= {k[0] for k in cont_ano if k[0] in municipios}
             else:
-                bruto_causa, _ = contar_obitos(dbf, preservar_causa=True,
-                                                  tamanho_causa=tamanho_da_causa(causa))
+                bruto_causa, ignorados = contar_obitos(dbf, preservar_causa=True,
+                                                          tamanho_causa=tamanho_da_causa(causa))
                 com_obitos[ano] |= {k[0] for k in bruto_causa if k[0] in municipios}
                 cont_causa = filtrar_por_causa(bruto_causa, causa)
                 cont_ano = {}
@@ -115,29 +171,62 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
                 for (municipio, sx, grupo), total in cont_causa.items():
                     if municipio in municipios and (filtro_sexo is None or sx == filtro_sexo):
                         contagens_causa[(ano, municipio, sx, grupo)] = total
+            fora = 0
             for (municipio, sx, grupo), total in cont_ano.items():
-                if municipio in municipios and (filtro_sexo is None or sx == filtro_sexo):
+                if municipio not in municipios:
+                    fora += total
+                elif filtro_sexo is None or sx == filtro_sexo:
                     contagens[(ano, municipio, sx, grupo)] = total
+            _registrar_descarte(descarte, uf, ano, ignorados, fora)
 
     for aviso in verificar_cobertura(lista_anos, len(municipios), com_obitos, com_populacao):
         warnings.warn("cobertura: " + aviso, UserWarning, stacklevel=2)
 
-    linhas = agregar(contagens, populacao, cadastro, nivel, contagens_causa, ambos_sexos=(sexo == "0"))
+    with warnings.catch_warnings():
+        # O aviso de períodos incompletos é emitido abaixo, já no nível desta função.
+        warnings.filterwarnings("ignore", message="períodos incompletos", category=UserWarning)
+        linhas = agregar(contagens, populacao, cadastro, nivel, contagens_causa,
+                         ambos_sexos=(sexo == "0"), periodos_incompletos=periodos_incompletos,
+                         simulacoes=simulacoes)
+    incompletos = periodos_incompletos_dos_anos(lista_anos)
+    if incompletos and periodos_incompletos == "excluir":
+        warnings.warn(
+            "períodos incompletos não calculados: "
+            + "; ".join("%s (faltam %s)" % (nome, ", ".join(map(str, faltam)))
+                        for nome, _, faltam in incompletos)
+            + ". Peça todos os anos do período ou use periodos_incompletos='incluir'.",
+            UserWarning, stacklevel=2)
     linhas = suprimir(linhas)
     if causa is not None:
         for linha in linhas:
             linha["causa"] = causa
     campos_ocultos = {"l", "L", "T"}
-    return [{k: v for k, v in linha.items() if k not in campos_ocultos} for linha in linhas]
+    linhas = [{k: v for k, v in linha.items() if k not in campos_ocultos} for linha in linhas]
+    if not retornar_metadados:
+        return linhas
+    metadados = {
+        "registros_descartados": descarte,
+        "periodos_incompletos": [
+            {"periodo": nome, "anos_presentes": list(usados), "anos_faltantes": list(faltam),
+             "calculado": periodos_incompletos == "incluir"}
+            for nome, usados, faltam in incompletos
+        ],
+        "simulacoes": simulacoes,
+        "semente": SEMENTE,
+    }
+    return linhas, metadados
 
 
-def procedencia(ufs, anos, nivel, sexo=None, causa=None):
+def procedencia(ufs, anos, nivel, sexo=None, causa=None, periodos_incompletos="excluir",
+                simulacoes=SIMULACOES):
     """Descreve de onde vieram os dados e com quais parâmetros foram calculados.
 
     Não baixa nada. Aceita os mesmos argumentos de expectativa_de_vida.
     """
     if isinstance(ufs, str):
         ufs = [ufs]
+    validar_periodos_incompletos(periodos_incompletos)
+    simulacoes = validar_simulacoes(simulacoes)
     return {
         "fontes": {
             "SIM": {"servidor": SERVIDOR, "caminho": CAMINHO_SIM,
@@ -158,6 +247,11 @@ def procedencia(ufs, anos, nivel, sexo=None, causa=None):
             if causa else None
         ),
         "supressao": {"minimo_obitos": MINIMO_OBITOS, "minimo_populacao": MINIMO_POPULACAO},
-        "simulacoes": SIMULACOES,
+        "periodos_incompletos": periodos_incompletos,
+        "intervalos": (
+            "95% por simulação de Poisson dos óbitos, condicionais à população "
+            "observada: as pessoas-ano (denominadores) ficam fixas"
+        ),
+        "simulacoes": simulacoes,
         "semente": SEMENTE,
     }

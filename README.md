@@ -81,7 +81,7 @@ Os arquivos do DATASUS vêm em DBC, que é um DBF comprimido. O módulo `dbc.py`
 | POPSVS (população, em ZIP) | `COD_MUN`, `SEXO`, `IDADE`, `POP` |
 | CADMUN (cadastro) | `MUNCOD`, `UFCOD`, `MICROCOD` |
 
-No SIM, são ignorados os óbitos com sexo diferente de 1 ou 2, com idade ignorada ou inválida e com município de residência inválido. Esses casos são contados à parte, e nenhum registro individual é guardado.
+No SIM, são ignorados os óbitos com sexo diferente de 1 ou 2, com idade ignorada ou inválida e com município de residência inválido. Esses casos são contados à parte, e nenhum registro individual é guardado. Também ficam de fora os óbitos cujo município de residência não pertence às UFs pedidas no cadastro CADMUN. Veja como consultar essas contagens em [Registros descartados](#registros-descartados).
 
 ### Indicadores da tábua de vida (`tabua.py`)
 
@@ -94,19 +94,31 @@ A função `tabua_de_vida(obitos, pessoas_ano, sexo)` recebe listas com 18 grupo
 - `q1_4`: probabilidade de morrer entre 1 e 4 anos;
 - `q15_60`: probabilidade de morrer entre 15 e 60 anos.
 
-Também devolve as colunas `l`, `L` e `T` da tábua. Se algum grupo tiver população zero, o resultado é `None`.
+Também devolve as colunas `l`, `L` e `T` da tábua. Se algum grupo tiver população zero, o resultado é `None` (a tábua não é calculável).
+
+A entrada é validada antes do cálculo. Óbitos ou pessoas-ano com `NaN`, infinito, valor não numérico ou negativo levantam `ValueError` com o nome do vetor e a faixa problemática, por exemplo `obitos[5] = -1: óbitos não podem ser negativos`. As fórmulas não mudaram.
 
 ### Períodos prontos (`territorio.py`)
 
-Quando as tabelas têm ano, os resultados são calculados para estes períodos, desde que haja dados de algum ano deles:
+Quando as tabelas têm ano, os resultados são calculados para estes períodos:
 
 `2000-2004`, `2005-2009`, `2010-2014`, `2015-2019`, `2020-2021 pandemia` e `2022-2024`.
 
-A função `agregar()` também aceita tabelas **sem ano**: nesse caso, tudo é somado em um único período chamado `periodo_total`.
+**Um período só é calculado quando todos os seus anos estão presentes.** Pedir `anos="2015-2017"` ou só `2019` não produz um resultado rotulado `2015-2019`: o período é descartado e um `UserWarning` diz quais anos faltam. Cada linha com dados anuais traz `anos_periodo` (os anos somados, por exemplo `2015,2016,2017,2018,2019`) e `periodo_completo`.
+
+Até a versão 0.10.x, bastava haver dados de **um** ano para o período aparecer, com o nome completo, somando só os anos disponíveis. Para reproduzir esse comportamento, use a opção explícita `periodos_incompletos="incluir"` (em `agregar()` e em `expectativa_de_vida()`) ou `--incluir-periodos-incompletos` na linha de comando. Nesse modo, os números são os mesmos de antes e as linhas parciais saem com `periodo_completo = False`; o rótulo do período continua sendo o nome completo, então confira `anos_periodo` antes de interpretar o resultado. É o modo necessário para calcular um único ano (por exemplo, `--anos 2019`).
+
+A função `agregar()` também aceita tabelas **sem ano**: nesse caso, tudo é somado em um único período chamado `periodo_total`, sem as colunas acima.
+
+Anos repetidos, como `anos=[2015, 2015]`, são rejeitados com `ValueError` antes de qualquer download. A rejeição (em vez de remover a repetição em silêncio) evita que um erro na lista de anos passe despercebido.
 
 ### Incerteza
 
 Em `incerteza.py`, o intervalo de 95% de `e0` vem de uma simulação: os óbitos de cada faixa são sorteados de uma distribuição de Poisson e a tábua é recalculada. O padrão é 200 simulações com semente fixa (`20261124`), então o mesmo dado sempre dá o mesmo intervalo. É o que `agregar()` usa. O intervalo é guardado em `e0_ic_inf` e `e0_ic_sup`.
+
+O número de simulações pode ser mudado com `simulacoes=` em `agregar()` e em `expectativa_de_vida()`, ou com `--simulacoes` na linha de comando (mínimo 20, porque com menos o percentil não é calculado). Sem a opção, continua 200 e os resultados são idênticos aos de antes. Mudar o número muda só os limites dos intervalos, nunca `e0` e os demais indicadores pontuais. `procedencia()` registra o valor usado.
+
+**Os intervalos são condicionais à população observada.** Só os óbitos são sorteados; os denominadores (pessoas-ano por faixa) ficam fixos em todas as simulações. Os intervalos representam, portanto, a variação aleatória das contagens de óbitos dada a população estimada, e não incluem o erro das estimativas populacionais, o sub-registro de óbitos, a má classificação de idade ou de município, nem a incerteza do modelo da tábua.
 
 ### Supressão de áreas pequenas (`privacidade.py`)
 
@@ -157,7 +169,7 @@ Com `causa`, o resultado traz:
 - intervalos de 95% por simulação de Poisson (`e0_sem_causa_ic_inf`, `e0_sem_causa_ic_sup`, `ganho_e0_ic_inf`, `ganho_e0_ic_sup`), sorteando separadamente os óbitos da causa e das outras causas;
 - `causa`: o grupo pedido.
 
-A supressão de áreas pequenas é a mesma de antes, baseada nos óbitos totais e nas pessoas-ano, e também oculta os campos novos. O ganho é uma conta hipotética, que supõe que a causa some e as outras causas não mudem.
+A supressão de áreas pequenas é a mesma de antes, baseada nos óbitos totais e nas pessoas-ano, e também oculta os campos novos. O ganho é uma conta hipotética, que supõe que a causa some, que as outras causas não mudem (independência entre causas) e que a população fique a mesma. Os intervalos sorteiam só os óbitos, com os denominadores fixos, como em [Incerteza](#incerteza). O ganho não é uma estimativa causal do efeito de intervir sobre a causa.
 
 ### Opções da linha de comando
 
@@ -165,7 +177,7 @@ A supressão de áreas pequenas é a mesma de antes, baseada nos óbitos totais 
 python -m mosaico_sus --uf AC --nivel uf --ano-inicial 2015 --ano-final 2019 --cache D:\cache_sus --causa circulatorias --saida acre.csv
 ```
 
-`--cache` escolhe a pasta de cache, `--ano-inicial` e `--ano-final` são uma alternativa a `--anos` (use um jeito ou o outro) e `--causa` aceita os mesmos valores do filtro acima. Os comandos antigos continuam iguais.
+`--cache` escolhe a pasta de cache, `--ano-inicial` e `--ano-final` são uma alternativa a `--anos` (use um jeito ou o outro) e `--causa` aceita os mesmos valores do filtro acima. `--simulacoes N` muda o número de simulações dos intervalos, `--incluir-periodos-incompletos` calcula também períodos com parte dos anos e `--metadados arquivo.json` grava registros descartados e parâmetros. Os comandos com períodos completos continuam iguais; um comando com um único ano ou com período parcial agora precisa de `--incluir-periodos-incompletos` (veja [Períodos prontos](#períodos-prontos-territoriopy)).
 
 ### Exportar para JSON
 
@@ -188,9 +200,27 @@ for aviso in avisos:
     print(aviso.message)
 ```
 
+### Registros descartados
+
+Com `retornar_metadados=True`, `expectativa_de_vida` devolve `(linhas, metadados)` em vez de só as linhas. Os cálculos são os mesmos. `metadados["registros_descartados"]` traz, no total e por arquivo do SIM (`por_arquivo`, com `uf` e `ano`):
+
+- `lidos`: registros lidos;
+- `sexo`, `idade`, `municipio`: descartados por sexo ignorado, idade ignorada ou inválida e município de residência inválido;
+- `municipio_fora_das_ufs`: óbitos com município válido, mas fora das UFs pedidas no CADMUN;
+- `descartados`: soma dos quatro motivos.
+
+Os óbitos usados no cálculo são `lidos - descartados` (antes do filtro de sexo, quando há um). `metadados` também traz `periodos_incompletos` (período, anos presentes, anos faltantes e se foi calculado), `simulacoes` e `semente`.
+
+```python
+linhas, meta = expectativa_de_vida("AC", "2015-2019", "uf", retornar_metadados=True)
+print(meta["registros_descartados"]["descartados"], "de", meta["registros_descartados"]["lidos"])
+```
+
+Na linha de comando, `--metadados meta.json` grava esse dicionário em JSON. O CSV não muda. A leitura da população (POPSVS) continua ignorando linhas com sexo ou município inválido sem contá-las.
+
 ### Procedência dos dados
 
-`procedencia` devolve um dicionário com as fontes (SIM, POPSVS e CADMUN), os anos, as UFs, o nível territorial, a causa e o método usado nela (`metodo_causa`, com a explicação da causa eliminada), os limites de supressão, o número de simulações e a semente. Não baixa nada.
+`procedencia` devolve um dicionário com as fontes (SIM, POPSVS e CADMUN), os anos, as UFs, o nível territorial, a causa e o método usado nela (`metodo_causa`, com a explicação da causa eliminada), os limites de supressão, a regra de períodos (`periodos_incompletos`), a descrição dos intervalos (`intervalos`), o número de simulações e a semente. Não baixa nada. Aceita `periodos_incompletos=` e `simulacoes=` como `expectativa_de_vida`.
 
 ```python
 from mosaico_sus.expectativa import procedencia
@@ -202,7 +232,9 @@ print(procedencia("AC", "2015-2019", "uf"))
 
 Os resultados descrevem **territórios e grupos populacionais**, não indivíduos. Não devem ser interpretados como previsão da vida de uma pessoa. Comparações territoriais são ecológicas e, por si só, não demonstram relações causais.
 
-A qualidade dos indicadores depende da cobertura e da qualidade dos registros de óbitos e das estimativas populacionais. Os intervalos de confiança implementados representam a variação de contagens de óbitos no modelo de Poisson; não incorporam toda a incerteza de cobertura, sub-registro ou estimativa populacional.
+A qualidade dos indicadores depende da cobertura e da qualidade dos registros de óbitos e das estimativas populacionais. Os intervalos de confiança implementados são **condicionais à população observada**: representam a variação de contagens de óbitos no modelo de Poisson com os **denominadores (pessoas-ano) fixos**. Não incorporam a incerteza das estimativas populacionais, da cobertura ou do sub-registro, e por isso tendem a ser mais estreitos que a incerteza total, sobretudo em áreas pequenas e em anos distantes do censo.
+
+A decomposição por causa (`decompor_por_causa`) é **descritiva**: é uma alocação proporcional das contribuições por idade de Arriaga, **não** a decomposição clássica de Arriaga por causa, e **não** deve receber interpretação causal. O mesmo vale para `ganho_e0` da causa eliminada.
 
 A supressão reduz a exposição de resultados instáveis em áreas pequenas, mas não substitui uma avaliação completa de risco de divulgação para cada contexto de publicação.
 
@@ -228,10 +260,15 @@ causa em relação à diferença da taxa total na mesma faixa. Quando a
 diferença da taxa total é nula ou quase nula, a contribuição é registrada
 separadamente em `residuo_alocacao`.
 
-Trata-se de uma alocação proporcional descritiva, não de uma decomposição
-clássica de Arriaga por causa e não demonstra causalidade. Causas que
-variam em sentidos opostos podem apresentar parcelas negativas ou
-superiores a 100%.
+Trata-se de uma alocação proporcional **descritiva**. Ela **não corresponde
+à decomposição clássica de Arriaga por causa** e não deve ser apresentada
+como tal: as taxas de "outras" causas são obtidas por diferença (total menos
+as quatro causas, truncada em zero), as faixas sem diferença na taxa total
+vão para `residuo_alocacao`, e o resultado não foi validado contra uma
+implementação de referência da decomposição por causa. Ela também **não deve
+receber interpretação causal**: uma parcela grande de uma causa não significa
+que mudar aquela causa produziria aquela diferença de e0. Causas que variam
+em sentidos opostos podem apresentar parcelas negativas ou superiores a 100%.
 
 A API recebe as contribuições por idade e as taxas de mortalidade
 específicas e totais dos dois territórios. O resultado pode ser exportado

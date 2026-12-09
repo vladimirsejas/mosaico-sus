@@ -1,4 +1,9 @@
-"""Estimativa de incerteza por simulação de Poisson."""
+"""Estimativa de incerteza por simulação de Poisson.
+
+Os intervalos são condicionais à população observada: só os óbitos são
+sorteados; as pessoas-ano (denominadores) ficam fixas em todas as simulações.
+Não incluem erro das estimativas populacionais, cobertura ou sub-registro.
+"""
 
 import math
 import random
