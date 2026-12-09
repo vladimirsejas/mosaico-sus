@@ -6,7 +6,7 @@ from .incerteza import intervalo_95, intervalo_e0, sortear_poisson
 from .arriaga import decompor
 from .arriaga_causas import decompor_por_causa
 
-__version__ = "0.10.2"
+__version__ = "0.11.0"
 
 __all__ = [
     "INICIO", "LARG", "NG", "ROTULOS", "grupo_da_idade",

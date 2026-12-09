@@ -1,6 +1,6 @@
 # Histórico de alterações
 
-## Não lançado (correções da auditoria científica)
+## 0.11.0 (correções da auditoria científica)
 
 **Mudança de comportamento:** períodos incompletos deixam de ser calculados por padrão.
 
