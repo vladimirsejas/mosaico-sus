@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## Não lançado
+
+- Novo módulo `plausibilidade.py`: marca territórios com e0 implausível (acima de limites configuráveis ou com diferença entre sexos fora do razoável), o sinal típico de sub-registro de óbitos. Novo `--excluir` nos comandos de `desigualdade` para repetir a análise sem eles como teste de robustez.
+
 ## 0.12.0 (novas fontes de dados e causas violentas)
 
 Nenhum resultado das versões anteriores muda. As novidades servem para estudos de violência por território: grupos de causa separados, qualidade do registro e covariáveis do IBGE.

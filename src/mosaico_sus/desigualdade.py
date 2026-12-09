@@ -326,18 +326,25 @@ def main(argv=None):
     a.add_argument("--campo", default="e0")
     a.add_argument("--saida", required=True)
     a.add_argument("--sem-peso", action="store_true", help="todos os territórios com o mesmo peso")
+    a.add_argument("--excluir", default=None, help="CSV de territórios a excluir (do módulo plausibilidade)")
     b = sub.add_parser("persistencia", help="persistência e convergência entre dois períodos")
     b.add_argument("--entrada", required=True)
     b.add_argument("--campo", default="e0")
     b.add_argument("--inicial", required=True, help="período inicial, por exemplo 2000-2004")
     b.add_argument("--final", required=True, help="período final, por exemplo 2022-2024")
     b.add_argument("--sexo", default=None)
+    b.add_argument("--excluir", default=None, help="CSV de territórios a excluir (do módulo plausibilidade)")
     b.add_argument("--saida", required=True, help="arquivo JSON")
     c = sub.add_parser("contribuicao", help="parcela de cada causa na desigualdade (CSV da decomposição)")
     c.add_argument("--entrada", required=True)
+    c.add_argument("--excluir", default=None, help="CSV de territórios a excluir (do módulo plausibilidade)")
     c.add_argument("--saida", required=True)
     args = parser.parse_args(argv)
     linhas = _ler_csv(args.entrada)
+    if args.excluir:
+        from .plausibilidade import excluir_territorios
+
+        linhas = excluir_territorios(linhas, _ler_csv(args.excluir))
     if args.comando == "indices":
         _gravar_csv(indices_desigualdade(linhas, args.campo,
                                          peso=None if args.sem_peso else "pessoas_ano"), args.saida)

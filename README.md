@@ -85,6 +85,17 @@ python -m mosaico_sus.desigualdade persistencia --entrada e0_micro.csv --inicial
 python -m mosaico_sus.desigualdade contribuicao --entrada decomposicao.csv --saida contribuicao.csv
 ```
 
+### Territórios com esperança de vida implausível (`plausibilidade.py`)
+
+Estimativas de e0 por microrregião podem sair altas demais por sub-registro de óbitos ou por população inflada, e o intervalo de confiança não mostra isso, porque mede só o acaso de números pequenos. `territorios_implausiveis(linhas)` lista os territórios que, em algum período, têm e0 de homens acima de 85 anos, de mulheres acima de 90 anos, ou diferença mulheres menos homens abaixo de 0 ou acima de 15 anos. Os limites podem ser trocados, e limites mais apertados servem de análise de sensibilidade. A função só aponta, não corrige nem remove nada, e pegar casos extremos não prova que o resto do registro esteja completo. Pela linha de comando:
+
+```
+python -m mosaico_sus.plausibilidade --entrada e0_micro.csv --saida marcados.csv
+python -m mosaico_sus.desigualdade indices --entrada e0_micro.csv --excluir marcados.csv --saida desigualdade_plausiveis.csv
+```
+
+A opção `--excluir` existe nos três comandos de `desigualdade`, e a análise deve ser mostrada com e sem os territórios marcados.
+
 ### Moran global e LISA por microrregião (`espacial.py`)
 
 `moran_global(valores, vizinhos)` e `lisa(valores, vizinhos)` medem a autocorrelação espacial de qualquer indicador por microrregião, com pesos padronizados na linha e inferência por 999 permutações (permutação condicional no LISA), com semente fixa. A vizinhança vem da malha oficial de microrregiões do IBGE (API de malhas, TopoJSON), baixada uma vez e guardada no cache: `vizinhos_microrregioes(contiguidade="rainha")` considera vizinhas as microrregiões com fronteira ou vértice em comum (`"torre"` exige fronteira). O LISA classifica cada microrregião em 0 (não significante), 1 (alto-alto), 2 (baixo-baixo), 3 (alto-baixo) e 4 (baixo-alto). Unidades sem valor ou sem vizinhos, como Fernando de Noronha, ficam de fora e são listadas. O I de Moran global e os I locais foram conferidos contra o PySAL (esda), com diferença numérica zero. Sobre um CSV do Mosaico no nível microrregião, por período, sexo e causa:
