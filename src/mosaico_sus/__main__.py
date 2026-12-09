@@ -24,6 +24,8 @@ def main(argv=None):
     parser.add_argument("--incluir-periodos-incompletos", action="store_true",
                         help="Calcula também períodos com parte dos anos (comportamento anterior à 0.11.0); "
                              "as colunas anos_periodo e periodo_completo mostram os anos usados")
+    parser.add_argument("--simulacoes", type=int, default=None,
+                        help="Número de simulações de Poisson dos intervalos de 95%% (padrão 200, mínimo 20)")
     args = parser.parse_args(argv)
     anos = args.anos
     if anos is None:
@@ -39,6 +41,8 @@ def main(argv=None):
         opcoes["causa"] = args.causa
     if args.incluir_periodos_incompletos:
         opcoes["periodos_incompletos"] = "incluir"
+    if args.simulacoes is not None:
+        opcoes["simulacoes"] = args.simulacoes
     linhas = expectativa_de_vida(args.uf, anos, args.nivel, args.sexo, **opcoes)
     if not linhas:
         mensagem = "Nenhum resultado calculável para os filtros informados."

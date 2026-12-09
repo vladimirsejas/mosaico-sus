@@ -18,6 +18,8 @@ PERIODOS = {
 LIMITE_INSTAVEL = 100
 SIMULACOES = 200
 SEMENTE = 20261124
+# Com menos de 20 simulações válidas, intervalo_95 devolve NaN.
+MINIMO_SIMULACOES = 20
 PERIODOS_INCOMPLETOS = ("excluir", "incluir")
 CAMPOS_CAUSA = (
     "e0_sem_causa", "ganho_e0", "e0_sem_causa_ic_inf", "e0_sem_causa_ic_sup",
@@ -56,6 +58,16 @@ def _normalizar(contagens, populacao):
             ano = None
         _somar(pessoas[(ano, str(municipio), str(sexo))], valores)
     return mortes, pessoas, sorted(anos), anual
+
+
+def validar_simulacoes(simulacoes):
+    """Confere o número de simulações de Poisson e o devolve como int."""
+    if isinstance(simulacoes, bool) or not isinstance(simulacoes, int):
+        raise ValueError("simulacoes deve ser um número inteiro")
+    if simulacoes < MINIMO_SIMULACOES:
+        raise ValueError("simulacoes deve ser pelo menos %d (com menos, o intervalo "
+                         "de 95%% não é calculado)" % MINIMO_SIMULACOES)
+    return simulacoes
 
 
 def validar_periodos_incompletos(valor):
@@ -122,7 +134,7 @@ def _juntar_sexos(dados):
 
 
 def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sexos=False,
-            periodos_incompletos="excluir"):
+            periodos_incompletos="excluir", simulacoes=SIMULACOES):
     """Agrega óbitos e população por território e período e calcula indicadores.
 
     contagens aceita chaves (município, sexo, grupo) ou
@@ -145,10 +157,14 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
     sem aviso: a escolha é explícita e cada linha traz periodo_completo.
     Em ambos os casos, linhas com dados anuais trazem anos_periodo (anos
     efetivamente somados) e periodo_completo.
+
+    simulacoes é o número de sorteios de Poisson dos intervalos de 95%
+    (padrão SIMULACOES = 200, com semente fixa SEMENTE).
     """
     if nivel not in ("municipio", "microrregiao", "uf", "brasil"):
         raise ValueError("nível territorial inválido")
     validar_periodos_incompletos(periodos_incompletos)
+    simulacoes = validar_simulacoes(simulacoes)
     mortes, pessoas, anos, anual = _normalizar(contagens, populacao)
     if ambos_sexos:
         mortes, pessoas = _juntar_sexos(mortes), _juntar_sexos(pessoas)
@@ -201,13 +217,13 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
             t = tabua_de_vida(d, py, sexo)
             if t is not None:
                 linha.update(t)
-                ic = intervalo_e0(d, py, sexo, simulacoes=SIMULACOES, semente=SEMENTE)
+                ic = intervalo_e0(d, py, sexo, simulacoes=simulacoes, semente=SEMENTE)
                 if ic is not None:
                     linha["e0_ic_inf"] = ic["inferior"]
                     linha["e0_ic_sup"] = ic["superior"]
                 if contagens_causa is not None:
                     sc = intervalo_causa(c_unidade[(unidade, sexo)], d, py, sexo,
-                                         simulacoes=SIMULACOES, semente=SEMENTE)
+                                         simulacoes=simulacoes, semente=SEMENTE)
                     for campo in CAMPOS_CAUSA:
                         linha[campo] = sc[campo] if sc is not None else None
             else:

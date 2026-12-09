@@ -15,7 +15,7 @@ from .causas import filtrar_por_causa, tamanho_da_causa, validar_causa
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO, suprimir
 from .territorio import (
     SEMENTE, SIMULACOES, agregar, periodos_incompletos_dos_anos,
-    validar_periodos_incompletos,
+    validar_periodos_incompletos, validar_simulacoes,
 )
 
 COD_UF = {
@@ -58,7 +58,7 @@ def _ler_cache(caminho, cache):
 
 
 def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None,
-                        periodos_incompletos="excluir"):
+                        periodos_incompletos="excluir", simulacoes=SIMULACOES):
     """Baixa dados públicos e devolve indicadores agregados em linhas CSV.
 
     ufs aceita uma sigla ou uma sequência de siglas. anos aceita uma faixa
@@ -84,6 +84,9 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     exemplo, anos="2019" sai com periodo "2015-2019"); as colunas
     anos_periodo e periodo_completo mostram os anos realmente usados.
     Anos repetidos são rejeitados.
+
+    simulacoes (padrão 200, mínimo 20) é o número de sorteios de Poisson
+    dos intervalos de 95%; a semente continua fixa.
     """
     if isinstance(ufs, str):
         ufs = [ufs]
@@ -97,6 +100,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     if causa is not None:
         validar_causa(causa)
     validar_periodos_incompletos(periodos_incompletos)
+    simulacoes = validar_simulacoes(simulacoes)
     lista_anos = _anos(anos)
     if not lista_anos or any(a < 1979 or a > 2100 for a in lista_anos):
         raise ValueError("faixa de anos inválida")
@@ -150,7 +154,8 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
         # O aviso de períodos incompletos é emitido abaixo, já no nível desta função.
         warnings.filterwarnings("ignore", message="períodos incompletos", category=UserWarning)
         linhas = agregar(contagens, populacao, cadastro, nivel, contagens_causa,
-                         ambos_sexos=(sexo == "0"), periodos_incompletos=periodos_incompletos)
+                         ambos_sexos=(sexo == "0"), periodos_incompletos=periodos_incompletos,
+                         simulacoes=simulacoes)
     incompletos = periodos_incompletos_dos_anos(lista_anos)
     if incompletos and periodos_incompletos == "excluir":
         warnings.warn(
@@ -167,7 +172,8 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     return [{k: v for k, v in linha.items() if k not in campos_ocultos} for linha in linhas]
 
 
-def procedencia(ufs, anos, nivel, sexo=None, causa=None, periodos_incompletos="excluir"):
+def procedencia(ufs, anos, nivel, sexo=None, causa=None, periodos_incompletos="excluir",
+                simulacoes=SIMULACOES):
     """Descreve de onde vieram os dados e com quais parâmetros foram calculados.
 
     Não baixa nada. Aceita os mesmos argumentos de expectativa_de_vida.
@@ -175,6 +181,7 @@ def procedencia(ufs, anos, nivel, sexo=None, causa=None, periodos_incompletos="e
     if isinstance(ufs, str):
         ufs = [ufs]
     validar_periodos_incompletos(periodos_incompletos)
+    simulacoes = validar_simulacoes(simulacoes)
     return {
         "fontes": {
             "SIM": {"servidor": SERVIDOR, "caminho": CAMINHO_SIM,
@@ -196,6 +203,6 @@ def procedencia(ufs, anos, nivel, sexo=None, causa=None, periodos_incompletos="e
         ),
         "supressao": {"minimo_obitos": MINIMO_OBITOS, "minimo_populacao": MINIMO_POPULACAO},
         "periodos_incompletos": periodos_incompletos,
-        "simulacoes": SIMULACOES,
+        "simulacoes": simulacoes,
         "semente": SEMENTE,
     }
