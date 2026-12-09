@@ -90,6 +90,9 @@ def vizinhos_da_malha(topologia, contiguidade="rainha"):
             continue
         vizinhos.setdefault(codigo, set())
         for indice in _arcos_da_geometria(geometria):
+            if indice >= len(arcos):
+                raise ValueError("a geometria %s usa o arco %d, mas a malha tem só %d arcos"
+                                 % (codigo, indice, len(arcos)))
             dono_arco.setdefault(indice, set()).add(codigo)
             if contiguidade == "rainha":
                 for ponto in _pontas(arcos[indice], quantizado):
@@ -133,6 +136,10 @@ def _preparar(valores, vizinhos):
         raise ValueError("menos de 3 unidades com valor e vizinhos")
     media = sum(com_valor[k] for k in unidades) / len(unidades)
     z = {k: com_valor[k] - media for k in unidades}
+    if len({com_valor[k] for k in unidades}) == 1:
+        # Valores idênticos: a variância é nula e a autocorrelação não está definida.
+        # (Os desvios z podem sair como ruído de arredondamento, não como zeros exatos.)
+        z = {k: 0.0 for k in unidades}
     return unidades, viz, z, excluidas
 
 
@@ -143,16 +150,23 @@ def _moran(unidades, viz, z):
 
 
 def moran_global(valores, vizinhos, permutacoes=PERMUTACOES, semente=SEMENTE):
-    if not isinstance(permutacoes, int) or isinstance(permutacoes, bool) or permutacoes < 1:
-        raise ValueError("permutacoes deve ser um inteiro positivo")
     """Índice de Moran global com pesos padronizados na linha.
 
     Com pesos padronizados, S0 = n e I = soma_i z_i * média(z dos vizinhos)
     / soma_i z_i². Devolve I, o esperado -1/(n-1), o valor-p por permutação
     (unilateral, na direção do observado, como o esda) e as unidades usadas
     e excluídas.
+
+    Se todas as unidades usadas têm o mesmo valor, a variância é nula e o
+    índice não está definido: I e p_permutacao saem como NaN.
     """
+    if not isinstance(permutacoes, int) or isinstance(permutacoes, bool) or permutacoes < 1:
+        raise ValueError("permutacoes deve ser um inteiro positivo")
     unidades, viz, z, excluidas = _preparar(valores, vizinhos)
+    n = len(unidades)
+    if not any(z.values()):
+        return {"I": float("nan"), "esperado": -1.0 / (n - 1), "p_permutacao": float("nan"),
+                "permutacoes": permutacoes, "n": n, "excluidas": excluidas}
     observado = _moran(unidades, viz, z)
     rng = random.Random(semente)
     lista = [z[k] for k in unidades]
@@ -164,26 +178,32 @@ def moran_global(valores, vizinhos, permutacoes=PERMUTACOES, semente=SEMENTE):
             maiores += 1
     if permutacoes - maiores < maiores:
         maiores = permutacoes - maiores
-    n = len(unidades)
     return {"I": observado, "esperado": -1.0 / (n - 1),
             "p_permutacao": (maiores + 1.0) / (permutacoes + 1.0),
             "permutacoes": permutacoes, "n": n, "excluidas": excluidas}
 
 
 def lisa(valores, vizinhos, permutacoes=PERMUTACOES, semente=SEMENTE, alfa=0.05):
-    if not isinstance(permutacoes, int) or isinstance(permutacoes, bool) or permutacoes < 1:
-        raise ValueError("permutacoes deve ser um inteiro positivo")
-    if not isinstance(alfa, (int, float)) or not math.isfinite(alfa) or not 0 < alfa <= 1:
-        raise ValueError("alfa deve estar no intervalo (0, 1]")
     """Moran local (LISA) por unidade, com permutação condicional.
 
     Ii = (z_i / m2) * média(z dos vizinhos), m2 = soma z² / (n - 1), como no esda. Cada linha traz
     codigo, valor, lag (média dos vizinhos, em desvios), I_local,
     p_permutacao, quadrante e classe (0 a 4, ver CLASSES), significante se
     p < alfa.
+
+    Se todas as unidades usadas têm o mesmo valor, a variância é nula: I_local
+    e p_permutacao saem como NaN, o quadrante como "indefinido" e a classe 0.
     """
+    if not isinstance(permutacoes, int) or isinstance(permutacoes, bool) or permutacoes < 1:
+        raise ValueError("permutacoes deve ser um inteiro positivo")
+    if not isinstance(alfa, (int, float)) or not math.isfinite(alfa) or not 0 < alfa <= 1:
+        raise ValueError("alfa deve estar no intervalo (0, 1]")
     unidades, viz, z, excluidas = _preparar(valores, vizinhos)
     n = len(unidades)
+    if not any(z.values()):
+        return [{"codigo": i, "valor": valores.get(i), "lag": 0.0, "I_local": float("nan"),
+                 "p_permutacao": float("nan"), "quadrante": "indefinido", "classe": 0,
+                 "classe_nome": CLASSES[0]} for i in unidades], excluidas
     m2 = sum(z[k] ** 2 for k in unidades) / (n - 1)
     rng = random.Random(semente)
     saida = []
