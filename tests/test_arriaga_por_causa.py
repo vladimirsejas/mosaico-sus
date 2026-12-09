@@ -158,3 +158,40 @@ def test_json_serializado_preserva_fechamento(tmp_path):
 
     assert soma == pytest.approx(dados["diferenca_total_e0"])
     assert tuple(dados["totais_por_causa"]) == CAUSAS
+
+
+@pytest.mark.parametrize("alteracao, mensagem", [
+    ("contribuicoes", "18 contribuições"),
+    ("causa_ausente", "taxa ausente"),
+    ("vetor_curto", "18 taxas"),
+    ("taxa_negativa", "não negativas"),
+    ("total_insuficiente", "supera a taxa total"),
+    ("tolerancia", "tolerância"),
+    ("faixa", "fora da ordem"),
+    ("contribuicao_nan", "finita"),
+])
+def test_validacoes_de_entrada(alteracao, mensagem):
+    import copy
+    a = taxas_base()
+    b = copy.deepcopy(a)
+    total_a, total_b = vetor(0.10), vetor(0.11)
+    partes = contribuicoes([1.0] + [0.0] * 17)
+    tolerancia = 1e-12
+    if alteracao == "contribuicoes":
+        partes = partes[:17]
+    elif alteracao == "causa_ausente":
+        del a["neoplasias"]
+    elif alteracao == "vetor_curto":
+        a["neoplasias"] = [0.01]
+    elif alteracao == "taxa_negativa":
+        a["neoplasias"][0] = -0.1
+    elif alteracao == "total_insuficiente":
+        total_b = vetor(0.001)
+    elif alteracao == "tolerancia":
+        tolerancia = -1
+    elif alteracao == "faixa":
+        partes[0]["faixa"] = "faixa_errada"
+    elif alteracao == "contribuicao_nan":
+        partes[0]["contribuicao"] = float("nan")
+    with pytest.raises(ValueError, match=mensagem):
+        decompor_por_causa(partes, a, b, total_a, total_b, tolerancia=tolerancia)
