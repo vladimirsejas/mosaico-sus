@@ -1,5 +1,7 @@
 import math
 
+import pytest
+
 from mosaico_sus.idades import NG
 from mosaico_sus.incerteza import intervalo_e0
 
