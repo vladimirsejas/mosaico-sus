@@ -153,7 +153,10 @@ def indices_desigualdade(linhas, campo="e0", peso="pessoas_ano", simulacoes=SIMU
                     # Intervalo "básico": o ruído infla a dispersão dos sorteios na
                     # mesma medida em que infla a dos dados; refletir os quantis em
                     # torno do observado desconta esse viés.
-                    linha[k + "_corrigido"] = 2 * observado - sum(lista) / len(lista)
+                    # dp_corrigido já foi calculado acima (desconta a variância do ruído
+                    # e nunca é negativo); a simulação não pode sobrescrevê-lo.
+                    if k != "dp":
+                        linha[k + "_corrigido"] = 2 * observado - sum(lista) / len(lista)
                     linha[k + "_ic_inf"] = 2 * observado - q_sup
                     linha[k + "_ic_sup"] = 2 * observado - q_inf
         saida.append(linha)
