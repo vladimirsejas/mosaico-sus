@@ -4,7 +4,7 @@
 **Repositório:** vladimirsejas/mosaico-sus  
 **Branch:** expvida-bateria-90  
 **Commit auditado:** 4eb731a7c7aa5debc557e664088efece7a8e7bf7  
-**Workflow:** [GitHub Actions — execução 48234383127](https://github.com/vladimirsejas/mosaico-sus/actions/runs/48233922098)
+**Workflow:** [GitHub Actions — execução 48234383127](https://github.com/vladimirsejas/mosaico-sus/actions/runs/48234383127)
 
 ## Resultado automatizado
 
@@ -89,4 +89,4 @@ Os quatro testes marcados rede foram excluídos da execução padrão. A valida�
 
 ## Conclusão
 
-A branch atingiu e ultrapassou o limiar configurado: 91,37% no Python 3.9 e 91,45% no Python 3.12, com 292 testes aprovados em cada ambiente. A próxima prioridade técnica não é aumentar artificialmente a porcentagem global, mas elevar a qualidade dos testes nos módulos DBC, espacial e DATASUS, que são particularmente relevantes para o fluxo de dados e para a pergunta científica do EXPVIDA.
+A branch atingiu e ultrapassou o limiar configurado: 91,54% no Python 3.9 e 91,62% no Python 3.12, com 292 testes aprovados em cada ambiente. A próxima prioridade técnica não é aumentar artificialmente a porcentagem global, mas elevar a qualidade dos testes nos módulos DBC, espacial e DATASUS, que são particularmente relevantes para o fluxo de dados e para a pergunta científica do EXPVIDA.
