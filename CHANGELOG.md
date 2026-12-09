@@ -1,7 +1,14 @@
 # Histórico de alterações
 
-## Não lançado
+## 0.12.1 (correções da auditoria e marcação de plausibilidade)
 
+Correções de defeitos da 0.12.0, cada um com teste de regressão. Quem usou `indices_desigualdade` com erros-padrão informados ou a análise espacial com valores constantes deve usar esta versão. A esperança de vida, as taxas, a decomposição de Arriaga e as demais saídas não mudam.
+
+- `desigualdade.indices_desigualdade`: com erros-padrão informados e 20 simulações ou mais, o `dp_corrigido` (nunca negativo) era sobrescrito por `2·dp − média simulada`, que chegou a −4,23 num caso reproduzido. O campo analítico agora é preservado. Os demais índices e intervalos não mudam.
+- `espacial.moran_global` com valores constantes devolvia I = NaN com p = 1/(permutações+1), isto é, parecia altamente significante; agora I e p são NaN. `espacial.lisa` com valores constantes levantava `ZeroDivisionError`; agora devolve NaN, quadrante "indefinido" e classe 0.
+- `espacial.vizinhos_da_malha` com arco inexistente: "torre" aceitava em silêncio e "rainha" lançava `IndexError`; agora `ValueError` com o arco e o total de arcos.
+- Documentação de `moran_global` e `lisa` restaurada. Refatoração sem mudança de comportamento em `territorio.agregar`.
+- Bateria de testes ampliada (de 292 para 558 mais os da plausibilidade; cobertura de linhas e ramificações de 91,6% para 98,5%), com decodificador PKWARE independente, ambiente SIM sintético e integração ponta a ponta. Relatório em `docs/RELATORIO_AUDITORIA_TESTES_EXPVIDA.md`, que também declara o que os testes não provam: a validação científica e com dados reais não foi feita.
 - Novo módulo `plausibilidade.py`: marca territórios com e0 implausível (acima de limites configuráveis ou com diferença entre sexos fora do razoável), o sinal típico de sub-registro de óbitos. Novo `--excluir` nos comandos de `desigualdade` para repetir a análise sem eles como teste de robustez.
 
 ## 0.12.0 (novas fontes de dados e causas violentas)
