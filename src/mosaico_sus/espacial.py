@@ -17,6 +17,7 @@ Classes do LISA, como em Soares Filho et al. (2020): 0 não significante,
 
 import csv
 import json
+import math
 import random
 import time
 import urllib.request
@@ -142,6 +143,8 @@ def _moran(unidades, viz, z):
 
 
 def moran_global(valores, vizinhos, permutacoes=PERMUTACOES, semente=SEMENTE):
+    if not isinstance(permutacoes, int) or isinstance(permutacoes, bool) or permutacoes < 1:
+        raise ValueError("permutacoes deve ser um inteiro positivo")
     """Índice de Moran global com pesos padronizados na linha.
 
     Com pesos padronizados, S0 = n e I = soma_i z_i * média(z dos vizinhos)
@@ -168,6 +171,10 @@ def moran_global(valores, vizinhos, permutacoes=PERMUTACOES, semente=SEMENTE):
 
 
 def lisa(valores, vizinhos, permutacoes=PERMUTACOES, semente=SEMENTE, alfa=0.05):
+    if not isinstance(permutacoes, int) or isinstance(permutacoes, bool) or permutacoes < 1:
+        raise ValueError("permutacoes deve ser um inteiro positivo")
+    if not isinstance(alfa, (int, float)) or not math.isfinite(alfa) or not 0 < alfa <= 1:
+        raise ValueError("alfa deve estar no intervalo (0, 1]")
     """Moran local (LISA) por unidade, com permutação condicional.
 
     Ii = (z_i / m2) * média(z dos vizinhos), m2 = soma z² / (n - 1), como no esda. Cada linha traz
