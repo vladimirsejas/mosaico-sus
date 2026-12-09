@@ -117,7 +117,8 @@ def test_rio_claro_confere_com_o_sidra():
 
 
 def test_ler_sidra_rejeita_resposta_vazia_e_ignora_situacoes_desconhecidas():
-    assert censo.ler_sidra([]) == {}
+    with pytest.raises(ValueError, match="resposta vazia"):
+        censo.ler_sidra([])
     linha = _linha("1200013", "99", "123")
     assert censo.ler_sidra([CABECALHO, linha]) == {}
 
