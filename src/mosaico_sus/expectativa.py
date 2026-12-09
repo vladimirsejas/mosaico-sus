@@ -248,6 +248,10 @@ def procedencia(ufs, anos, nivel, sexo=None, causa=None, periodos_incompletos="e
         ),
         "supressao": {"minimo_obitos": MINIMO_OBITOS, "minimo_populacao": MINIMO_POPULACAO},
         "periodos_incompletos": periodos_incompletos,
+        "intervalos": (
+            "95% por simulação de Poisson dos óbitos, condicionais à população "
+            "observada: as pessoas-ano (denominadores) ficam fixas"
+        ),
         "simulacoes": simulacoes,
         "semente": SEMENTE,
     }

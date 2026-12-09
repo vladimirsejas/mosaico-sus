@@ -1,5 +1,16 @@
 # Histórico de alterações
 
+## Não lançado (correções da auditoria científica)
+
+**Mudança de comportamento:** períodos incompletos deixam de ser calculados por padrão.
+
+- Períodos: um período de `PERIODOS` só é calculado quando todos os seus anos estão presentes. Antes, bastava um ano (por exemplo, `--anos 2019` saía com `periodo` = `2015-2019`). Os períodos descartados geram `UserWarning`. A opção explícita `periodos_incompletos="incluir"` (`agregar`, `expectativa_de_vida`, `procedencia`) ou `--incluir-periodos-incompletos` reproduz o comportamento anterior, com os mesmos números. Linhas com dados anuais ganham `anos_periodo` e `periodo_completo`.
+- Anos repetidos (`anos=[2015, 2015]`) são rejeitados com `ValueError` antes de qualquer download.
+- `tabua_de_vida` valida a entrada: NaN, infinito, valores não numéricos, óbitos negativos e população negativa levantam `ValueError` com a faixa problemática. População zero continua devolvendo `None`. As fórmulas não mudaram.
+- Registros descartados: `expectativa_de_vida(..., retornar_metadados=True)` devolve `(linhas, metadados)` com os registros do SIM lidos e descartados por sexo, idade, município inválido e município fora das UFs pedidas (total e por arquivo), além dos períodos incompletos. Na linha de comando, `--metadados arquivo.json`. O padrão continua devolvendo só as linhas.
+- Número de simulações configurável: `simulacoes=` em `agregar`, `expectativa_de_vida` e `procedencia`, e `--simulacoes` na linha de comando (mínimo 20). O padrão continua 200, com a mesma semente e os mesmos resultados.
+- Documentação: intervalos condicionais à população observada, com denominadores fixos; a decomposição por causa é descritiva, não corresponde à decomposição clássica de Arriaga por causa e não deve receber interpretação causal. `procedencia` traz a descrição dos intervalos.
+
 ## 0.10.2
 
 - Adiciona em `artigos/recuperacao-e0` os arquivos nacionais (`mosaico_br_ANO.csv`) que sustentam a Tabela 1. A biblioteca não mudou.
