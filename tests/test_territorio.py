@@ -49,3 +49,22 @@ def test_marca_unidade_instavel():
         cont[chave] = 1
     r = agregar(cont, pop, cad, "municipio", periodos_incompletos="incluir")
     assert all(x["instavel"] for x in r)
+
+
+def test_agrega_regioes_de_saude():
+    cont, pop, cad = _dados_sinteticos()
+    cad["100001"]["regiao_saude"] = "RS01"
+    cad["100002"]["regiao_saude"] = "RS01"
+    cad["200001"]["regiao_saude"] = "RS02"
+    r = agregar(cont, pop, cad, "regiao_saude", periodos_incompletos="incluir")
+    assert {x["codigo"] for x in r} == {"RS01", "RS02"}
+    esperado = sum(4 * (20 + i) for i in range(18))
+    assert next(x["obitos"] for x in r if x["codigo"] == "RS01") == esperado
+
+
+def test_agrega_regiao_saude_omite_municipio_sem_vinculo():
+    cont, pop, cad = _dados_sinteticos()
+    cad["100001"]["regiao_saude"] = "RS01"
+    cad["100002"]["regiao_saude"] = "RS01"
+    r = agregar(cont, pop, cad, "regiao_saude", periodos_incompletos="incluir")
+    assert {x["codigo"] for x in r} == {"RS01"}
