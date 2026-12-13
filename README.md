@@ -47,6 +47,8 @@ python -m mosaico_sus --uf AC --anos 2015-2019 --nivel municipio --saida acre.cs
 
 Os níveis aceitos são `municipio`, `microrregiao`, `uf` e `brasil`. O sexo `1` representa homens e `2` representa mulheres. Quando omitido, os dois sexos são calculados.
 
+A função interna `mosaico_sus.territorio.agregar()` também aceita `nivel="regiao_saude"`, desde que o cadastro municipal passado em `cadmun` contenha, para cada código de município, a chave `regiao_saude` com o código da Região de Saúde. Exemplo: `cadmun["355030"] = {"micro": "...", "uf": "35", "regiao_saude": "..."}`. Essa extensão habilita a agregação dos indicadores já carregados; não altera ainda os comandos de alto nível nem os módulos de taxas, qualidade, covariáveis e decomposição. A leitura e a validação do arquivo oficial `rl_municip_regsaud.csv` serão integradas após conferência da versão DATASUS utilizada no estudo.
+
 ## Dados de origem
 
 - **Óbitos:** Sistema de Informações sobre Mortalidade (SIM), arquivos DBC disponibilizados pelo DATASUS.
