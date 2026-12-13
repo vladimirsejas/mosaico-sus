@@ -120,6 +120,8 @@ def _unidade(municipio, cadastro, nivel):
     item = cadastro.get(municipio, {})
     if nivel == "microrregiao":
         return item.get("micro") or None
+    if nivel == "regiao_saude":
+        return item.get("regiao_saude") or None
     if nivel == "uf":
         return item.get("uf") or None
     return "BR"
@@ -158,10 +160,14 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
     Em ambos os casos, linhas com dados anuais trazem anos_periodo (anos
     efetivamente somados) e periodo_completo.
 
+    Para nivel="regiao_saude", cadmun deve conter a chave "regiao_saude"
+    em cada município, com o código oficial da Região de Saúde. Municípios
+    sem vínculo válido são omitidos, como ocorre nos demais níveis territoriais.
+
     simulacoes é o número de sorteios de Poisson dos intervalos de 95%
     (padrão SIMULACOES = 200, com semente fixa SEMENTE).
     """
-    if nivel not in ("municipio", "microrregiao", "uf", "brasil"):
+    if nivel not in ("municipio", "microrregiao", "regiao_saude", "uf", "brasil"):
         raise ValueError("nível territorial inválido")
     validar_periodos_incompletos(periodos_incompletos)
     simulacoes = validar_simulacoes(simulacoes)
