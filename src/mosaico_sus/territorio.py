@@ -114,7 +114,20 @@ def periodos_incompletos_dos_anos(anos):
     return saida
 
 
+def _municipio_ignorado(municipio):
+    """True para o código "município ignorado" de uma UF (ex.: 350000 em SP)."""
+    return municipio.endswith("0000")
+
+
 def _unidade(municipio, cadastro, nivel):
+    """Território do município no nível pedido; None quando não se aplica.
+
+    O CADMUN lista um "município ignorado" por UF. Ele não é um território,
+    então não gera linha de município nem de microrregião; os óbitos com esse
+    código continuam contados nos totais da UF e do Brasil.
+    """
+    if nivel in ("municipio", "microrregiao") and _municipio_ignorado(municipio):
+        return None
     if nivel == "municipio":
         return municipio
     item = cadastro.get(municipio, {})

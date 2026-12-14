@@ -31,6 +31,7 @@ from .idades import NG
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO
 from .territorio import (
     PERIODOS, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
+    _municipio_ignorado,
 )
 
 POR = 100000.0
@@ -205,6 +206,8 @@ def taxa_por_causa(ufs, anos, nivel, causa, sexo=None, pasta_cache=None,
         for chave in set(pop_mun) | set(obt_mun):
             m, s = chave
             if nivel == "porte":
+                if _municipio_ignorado(m):
+                    continue  # sem população: não pertence a nenhum porte
                 unidade = _classe_porte(habitantes.get(m, 0.0), limites)
             else:
                 unidade = _unidade(m, cadastro, nivel)
