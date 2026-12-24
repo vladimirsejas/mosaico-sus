@@ -2,6 +2,7 @@
 
 ## 0.12.2 (município ignorado)
 
+- Correção de documentação: `decompor_por_causa` utiliza a decomposição padrão de Arriaga por idade e causa (Arriaga, 1989; Preston, Heuveline e Guillot, 2001). A descrição anterior que negava essa correspondência, registrada na versão 0.11.0, foi corrigida na documentação pela issue #15 e pelo commit `37cd68f`; as fórmulas e os resultados do método não foram alterados. A interpretação permanece descritiva, não causal.
 - O código "município ignorado" de cada UF no CADMUN (terminado em `0000`, como `350000`) aparecia como se fosse um município, sem população, nas saídas por município, e como uma microrregião inexistente (como `35000`). Agora não gera linha nesses dois níveis. Os óbitos continuam contados nos totais da UF e do Brasil.
 - `taxas`, nível `porte`: os óbitos de município ignorado entravam na menor classe de porte sem população correspondente, o que inflava a taxa dessa classe. Agora ficam fora das classes. Quem usou `porte` deve recalcular.
 
