@@ -7,7 +7,7 @@ from .arriaga import decompor
 from .arriaga_causas import decompor_por_causa
 from .expectativa import atualizando
 
-__version__ = "0.15.0"
+__version__ = "0.17.0"
 
 __all__ = [
     "INICIO", "LARG", "NG", "ROTULOS", "grupo_da_idade",

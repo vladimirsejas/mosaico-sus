@@ -17,6 +17,8 @@ import warnings
 from functools import lru_cache
 from pathlib import Path
 
+from .listas import ler_lista
+
 ARQUIVO = Path(__file__).parent / "dados" / "regioes_saude.csv"
 NIVEL = "regiao_saude"
 ORIGEM = {
@@ -29,9 +31,12 @@ ORIGEM = {
 }
 
 
+SHA256 = "1082d59ea98468703ad687c72c07769bb610bb3528132ab6c18e12e4e1c8e15d"
+
+
 @lru_cache(maxsize=1)
 def _mapa():
-    with open(ARQUIVO, encoding="utf-8-sig", newline="") as arquivo:
+    with ler_lista(ARQUIVO, SHA256) as arquivo:
         return {linha["municipio"]: linha["regiao"] for linha in csv.DictReader(arquivo)}
 
 
