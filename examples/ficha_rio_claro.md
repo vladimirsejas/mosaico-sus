@@ -6,6 +6,23 @@ Os números descrevem o que está registrado. Eles não mostram causa e não ava
 
 A composição das regiões de saúde é a do DATASUS de junho de 2026. Regiões mudam; anos antigos são somados com a composição atual.
 
+## O que chama atenção
+
+- Mortes com causa mal definida: 8,8% na região e 4,0% em SP (mais na região).
+- Radioterapia feita na própria região (SIA 2024): 0,0% na região e 64,9% em SP (menos na região).
+- Internações atendidas na própria região (SIH 2024): 68,2% na região e 86,7% em SP (menos na região).
+- Mortes em hospital: 54,3% na região e 71,0% em SP (menos na região).
+- Quimioterapia feita na própria região (SIA 2024): 86,4% na região e 70,4% em SP (mais na região).
+
+Anos diferentes: a mortalidade é de 2022-2024; os hospitais vêm de CNES (dezembro de 2024); SIH 2024; SIA 2024.
+
+## Palavras usadas
+
+- **Causa mal definida:** a declaração de óbito não diz de que doença ou lesão a pessoa morreu.
+- **Intervalo de 95%:** a faixa em que o número provavelmente está, considerando o acaso; quanto mais larga, menos certeza.
+- **Taxa padronizada:** taxa ajustada pela idade, para comparar um lugar de população mais velha com um de população mais nova.
+- **APAC:** autorização do SUS para um tratamento, em geral de um mês; uma mesma pessoa pode ter várias.
+
 ## 1. Confiança no registro
 
 ### O que dá para saber pelas declarações de óbito
@@ -140,15 +157,14 @@ Comparações dentro da mesma faixa de idade. A cor ou raça da declaração de 
 | Idade | Cor ou raça | Região de Rio Claro | SP |
 |---|---|---|---|
 | 0-14 | Branca | 71,6 | 110,1 |
-| 0-14 | Preta | 117,3 | 60,2 |
+| 0-14 | Preta | — | 60,2 |
 | 0-14 | Amarela | — | 36,4 |
 | 0-14 | Parda | 81,5 | 81,1 |
 | 0-14 | Indígena | — | 161,9 |
 | 15-29 | Branca | 125,9 | 95,2 |
-| 15-29 | Preta | 92,9 | 87,6 |
+| 15-29 | Preta | — | 87,6 |
 | 15-29 | Amarela | — | 46,8 |
 | 15-29 | Parda | 114,0 | 105,9 |
-| 15-29 | Indígena | — | 77,4 |
 | 30-44 | Branca | 201,0 | 191,1 |
 | 30-44 | Preta | 261,1 | 208,1 |
 | 30-44 | Amarela | — | 77,3 |
@@ -166,11 +182,11 @@ Comparações dentro da mesma faixa de idade. A cor ou raça da declaração de 
 | 60-74 | Indígena | — | 734,0 |
 | 75+ | Branca | 8669,2 | 8544,9 |
 | 75+ | Preta | 8633,1 | 7247,0 |
-| 75+ | Amarela | 4597,7 | 5275,7 |
+| 75+ | Amarela | — | 5275,7 |
 | 75+ | Parda | 4818,1 | 5391,1 |
 | 75+ | Indígena | — | 3458,5 |
 
-**Quanto dá para confiar:** Região de Rio Claro: 99,6% preenchido em 4293 óbitos; SP: 99,1% preenchido em 687461 óbitos. Abaixo de 80% o número não é mostrado. População do Censo 2022 (SIDRA, tabela 9606). Taxas com poucos óbitos variam muito.
+**Quanto dá para confiar:** Região de Rio Claro: 99,6% preenchido em 4293 óbitos; SP: 99,1% preenchido em 687461 óbitos. Abaixo de 80% o número não é mostrado. População do Censo 2022 (SIDRA, tabela 9606). Não há taxa com menos de 20 óbitos.
 
 **Pergunta a investigar:** As diferenças por cor se repetem em outros anos e no estado todo?
 
@@ -295,6 +311,10 @@ Comparações dentro da mesma faixa de idade. A cor ou raça da declaração de 
 
 ## 7. Internações: onde os moradores são atendidos
 
+Fonte: SIH 2024.
+
+Na coluna do estado, “atendidas na própria região” é a média das regiões, com cada uma pesando pelo seu número de internações.
+
 ### Dados do territorio-sus
 
 | Item | Região de Rio Claro | SP |
@@ -311,16 +331,18 @@ Comparações dentro da mesma faixa de idade. A cor ou raça da declaração de 
 
 ## 8. Leitos hospitalares (CNES)
 
+Fonte: CNES (dezembro de 2024); SIH 2024.
+
 ### Dados do territorio-sus
 
 | Item | Região de Rio Claro | SP |
 |---|---|---|
-| Leitos cirúrgicos: existentes (SUS) | 89 (29) | 25030 (13232) |
-| Leitos clínicos: existentes (SUS) | 93 (56) | 34199 (19355) |
-| Leitos obstétricos: existentes (SUS) | 41 (24) | 8802 (5282) |
-| Leitos pediátricos: existentes (SUS) | 29 (14) | 7685 (4912) |
-| Leitos de UTI: existentes (SUS) | 49 (17) | 15707 (7292) |
-| Todos os leitos: existentes (SUS) | 472 (256) | 114445 (64217) |
+| Leitos cirúrgicos | 89 no total, 29 do SUS | 25030 no total, 13232 do SUS |
+| Leitos clínicos | 93 no total, 56 do SUS | 34199 no total, 19355 do SUS |
+| Leitos obstétricos | 41 no total, 24 do SUS | 8802 no total, 5282 do SUS |
+| Leitos pediátricos | 29 no total, 14 do SUS | 7685 no total, 4912 do SUS |
+| Leitos de UTI | 49 no total, 17 do SUS | 15707 no total, 7292 do SUS |
+| Todos os leitos | 472 no total, 256 do SUS | 114445 no total, 64217 do SUS |
 | Saídas em leitos cirúrgicos | 1946; há 29 leitos SUS desse tipo na região | — |
 | Saídas em leitos clínicos | 652; há 56 leitos SUS desse tipo na região | — |
 | Saídas em leitos obstétricos | 9; há 24 leitos SUS desse tipo na região | — |
@@ -332,6 +354,8 @@ Comparações dentro da mesma faixa de idade. A cor ou raça da declaração de 
 **Pergunta a investigar:** Os leitos cadastrados existem, funcionam e recebem os moradores da região?
 
 ## 9. Internações por grupo de doença (SIH)
+
+Fonte: SIH 2024.
 
 ### Dados do territorio-sus
 
@@ -367,6 +391,8 @@ Comparações dentro da mesma faixa de idade. A cor ou raça da declaração de 
 **Pergunta a investigar:** O que explica as diferenças: gravidade, transferências, registro ou acesso?
 
 ## 10. Quimioterapia e radioterapia (SIA)
+
+Fonte: SIA 2024.
 
 ### Dados do territorio-sus
 

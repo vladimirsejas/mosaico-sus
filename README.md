@@ -36,6 +36,16 @@ python -m territorio_sus hospitais SP 2024
 python -m mosaico_sus --uf SP --anos 2022-2024 --nivel regiao_saude --ficha --territorio "Rio Claro" --dados-hospitais hospitais_SP_2024.csv --saida rio_claro.md
 ```
 
+### O que chama atenção
+
+No topo, até 5 frases comparam a região com o estado, só com números que a própria ficha mostra. A regra é fixa:
+
+1. expectativa de vida (ambos os sexos), se os intervalos de 95% da região e do estado não se cruzam e a estimativa não é instável;
+2. causas mal definidas, se passar do critério abaixo;
+3. os demais percentuais, da maior diferença para a menor (empate na ordem da ficha): mortes evitáveis (0-4 e 5-74 anos), mortes em hospital, em casa, com assistência médica e fora da região de moradia, internações, quimioterapia e radioterapia na própria região.
+
+Um percentual passa no critério com diferença de 5 pontos ou mais, ou quando um valor é o dobro do outro ou mais e a diferença é de ao menos 2 pontos. Os limites são convenção do pacote, não são teste estatístico, e a frase não diz a causa nem se a diferença é boa ou ruim.
+
 ### Dá para confiar no registro?
 
 Causas mal definidas, causas externas de intenção indeterminada e o quanto cada campo da declaração de óbito vem preenchido.
@@ -70,6 +80,7 @@ São convenções do pacote, não padrões validados:
 
 - um campo só aparece num território com ao menos 80% preenchido (ignorado e vazio contam como não preenchido);
 - contagens de 1 a 4 saem como "menos de 5", e não há proporção com menos de 20 óbitos na base;
+- não há taxa por cor ou raça com menos de 20 óbitos;
 - a expectativa de vida instável e implausível fica vazia.
 
 A lista de regiões é a de junho de 2026, aplicada também a anos anteriores.

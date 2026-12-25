@@ -23,6 +23,22 @@ from .territorio import _periodos_disponiveis
 MINIMO_PREENCHIMENTO = 0.80  # um campo só aparece com ao menos 80% preenchido
 MINIMO_CELULA = 5            # contagens de 1 a 4 não são mostradas
 MINIMO_BASE = 20             # sem proporção com menos de 20 óbitos na base
+MINIMO_OBITOS_TAXA = 20      # sem taxa por cor ou raça com menos de 20 óbitos
+# Regra de "O que chama atenção" (documentada no README).
+MAXIMO_DESTAQUES = 5
+DIFERENCA_MINIMA = 5.0       # pontos percentuais
+DIFERENCA_MINIMA_DOBRO = 2.0 # pontos, quando um valor é o dobro do outro ou mais
+
+GLOSSARIO = (
+    ("Causa mal definida", "a declaração de óbito não diz de que doença ou lesão a pessoa "
+                           "morreu."),
+    ("Intervalo de 95%", "a faixa em que o número provavelmente está, considerando o acaso; "
+                         "quanto mais larga, menos certeza."),
+    ("Taxa padronizada", "taxa ajustada pela idade, para comparar um lugar de população mais "
+                         "velha com um de população mais nova."),
+    ("APAC", "autorização do SUS para um tratamento, em geral de um mês; uma mesma pessoa pode "
+             "ter várias."),
+)
 
 CORES = {"1": "Branca", "2": "Preta", "3": "Amarela", "4": "Parda", "5": "Indígena"}
 ESCOLARIDADE = (("Até o fundamental I", "01"), ("Fundamental II", "2"), ("Médio", "3"),
@@ -187,18 +203,83 @@ def _tabela_distribuicao(categorias, campo, territorios, presentes, filtro=lambd
                     for i, (rotulo, _codigos) in enumerate(categorias)])
 
 
+def _numero_de_percentual(texto):
+    """68,2% (seguido ou não de mais texto) vira 68.2; outro texto, None."""
+    antes, sinal, _resto = str(texto).partition("%")
+    if not sinal:
+        return None
+    try:
+        return float(antes.replace(",", "."))
+    except ValueError:
+        return None
+
+
+def chama_atencao(uf, expectativa, mal_definidas, percentuais):
+    """Até 5 frases, por regra fixa, comparando a região com o estado.
+
+    expectativa: (linha da região, linha do estado) da e0 de ambos os sexos.
+    mal_definidas: (proporção na região, no estado), de 0 a 1.
+    percentuais: [(descrição, região, estado)] em pontos percentuais; None
+    quando o número não é mostrado na ficha.
+
+    Ordem: expectativa de vida, se os intervalos de 95% não se cruzam; causas
+    mal definidas; depois os demais, da maior diferença para a menor. Um
+    percentual entra com 5 pontos ou mais de diferença, ou quando um valor é o
+    dobro do outro ou mais e a diferença é de ao menos 2 pontos.
+    """
+    def passa(a, b):
+        diferenca = abs(a - b)
+        return diferenca >= DIFERENCA_MINIMA or (
+            diferenca >= DIFERENCA_MINIMA_DOBRO and max(a, b) >= 2 * min(a, b))
+
+    def frase(descricao, a, b):
+        return "%s: %s%% na região e %s%% em %s (%s na região)." % (
+            descricao, _num(a), _num(b), uf, "mais" if a > b else "menos")
+
+    frases = []
+    regiao, estado = expectativa
+    if (regiao and estado and not regiao.get("instavel")
+            and None not in [l.get(c) for l in expectativa
+                             for c in ("e0", "e0_ic_inf", "e0_ic_sup")]
+            and (regiao["e0_ic_sup"] < estado["e0_ic_inf"]
+                 or regiao["e0_ic_inf"] > estado["e0_ic_sup"])):
+        frases.append("Expectativa de vida: %s anos na região e %s em %s (%s na região)." % (
+            _num(regiao["e0"]), _num(estado["e0"]), uf,
+            "maior" if regiao["e0"] > estado["e0"] else "menor"))
+    a, b = mal_definidas
+    if a is not None and b is not None and passa(100 * a, 100 * b):
+        frases.append(frase("Mortes com causa mal definida", 100 * a, 100 * b))
+    demais = [p for p in percentuais if p[1] is not None and p[2] is not None and passa(*p[1:])]
+    demais.sort(key=lambda p: -abs(p[1] - p[2]))  # empate: ordem da ficha
+    frases += [frase(*p) for p in demais]
+    return frases[:MAXIMO_DESTAQUES]
+
+
+def _fontes(listas):
+    """"CNES (dezembro de 2024); SIH 2024", sem repetir fonte."""
+    return "; ".join(dict.fromkeys(p for fonte in listas for p in fonte.split(" e ")))
+
+
 def _ler_hospitais(caminho, regiao, uf):
-    """{tema: [(item, valor na região, valor no estado)]} do CSV do territorio-sus."""
-    temas = defaultdict(dict)
+    """Temas e fontes do CSV do territorio-sus.
+
+    Devolve ({tema: {item: [valor na região, valor no estado]}},
+    {tema: [fontes]}).
+    """
+    temas, fontes = defaultdict(dict), defaultdict(list)
     with open(caminho, encoding="utf-8-sig", newline="") as arquivo:
         leitor = csv.DictReader(arquivo, delimiter=";")
-        if not {"tema", "territorio", "item", "valor"} <= set(leitor.fieldnames or []):
-            raise ValueError("arquivo de hospitais sem as colunas tema, territorio, item e valor")
+        if not {"tema", "territorio", "item", "valor", "ano", "fonte"} <= set(
+                leitor.fieldnames or []):
+            raise ValueError("arquivo de hospitais sem as colunas tema, territorio, item, valor, "
+                             "ano e fonte; gere de novo com o territorio-sus")
         for linha in leitor:
             coluna = {regiao: 0, uf: 1}.get(linha["territorio"])
             if coluna is not None:
                 temas[linha["tema"]].setdefault(linha["item"], ["—", "—"])[coluna] = linha["valor"]
-    return temas
+                if linha["fonte"] not in fontes[linha["tema"]]:
+                    fontes[linha["tema"]].append(linha["fonte"])
+    return temas, fontes
 
 
 def ficha(ufs, anos, territorio, pasta_cache=None, periodos_incompletos="excluir",
@@ -240,6 +321,24 @@ def ficha(ufs, anos, territorio, pasta_cache=None, periodos_incompletos="excluir
     def campo(linhas, chave):
         return [None if l is None else l.get(chave) for l in linhas]
 
+    temas, fontes = (_ler_hospitais(dados_hospitais, regiao, uf) if dados_hospitais
+                     else ({}, {}))
+    percentuais = []  # (descrição, região, estado), na ordem da ficha
+
+    def comparar(descricao, campo_, categorias, escolhida):
+        """Percentual de uma categoria, só onde o campo é visível."""
+        valores = []
+        for _titulo, recorte in territorios:
+            if not _visivel(recorte, campo_, presentes):
+                valores.append(None)
+                continue
+            soma = _por_valor(recorte[campo_])
+            contagens = [sum(n for v, n in soma.items() if (v and v in c) or (not c and not v))
+                         for _r, c in categorias]
+            p = distribuicao(contagens)[escolhida]
+            valores.append(None if p is None else 100 * p)
+        percentuais.append((descricao, *valores))
+
     texto = ["# Ficha da Região de Saúde de %s (%s)" % (nome, uf),
              "Período %s (anos %s). %d municípios. Fontes: SIM, POPSVS e IBGE."
              % (periodo, ", ".join(map(str, anos_periodo)), len(da_regiao)),
@@ -251,6 +350,10 @@ def ficha(ufs, anos, territorio, pasta_cache=None, periodos_incompletos="excluir
     if set(anos_periodo) & {2020, 2021}:
         texto.append("**Atenção:** o período inclui a pandemia de covid-19 (2020-2021), que "
                      "muda a mortalidade e o uso dos hospitais.")
+
+    onde_destaques = len(texto)
+    texto += ["## Palavras usadas",
+              "\n".join("- **%s:** %s" % par_ for par_ in GLOSSARIO)]
 
     # 1. Confiança no registro.
     qual = par(lambda n: qualidade_do_registro(uf, anos_periodo, n, "0", **comum))
@@ -271,7 +374,10 @@ def ficha(ufs, anos, territorio, pasta_cache=None, periodos_incompletos="excluir
     linhas = []
     for sexo, rotulo in (("0", "Ambos"), ("1", "Homens"), ("2", "Mulheres")):
         celulas = []
-        for l in par(lambda n: expectativa_de_vida(uf, anos_periodo, n, sexo, **comum)):
+        pares = par(lambda n: expectativa_de_vida(uf, anos_periodo, n, sexo, **comum))
+        if sexo == "0":
+            esperanca = pares
+        for l in pares:
             if l is None or l.get("e0") is None:
                 celulas.append("—")
             else:
@@ -310,6 +416,9 @@ def ficha(ufs, anos, territorio, pasta_cache=None, periodos_incompletos="excluir
     linhas = []
     for faixa in ("0-4", "5-74"):
         pares = par(evitaveis, faixa=faixa)
+        percentuais.append(("Mortes evitáveis entre os óbitos de %s anos" % faixa,
+                            *[None if v is None else 100 * v
+                              for v in campo(pares, "prop_evitaveis")]))
         linhas.append(["%s anos: óbitos evitáveis" % faixa]
                       + ["—" if v is None else _contagem(v) for v in campo(pares, "evitaveis")])
         linhas.append(["%s anos: parte dos óbitos" % faixa]
@@ -357,6 +466,14 @@ def ficha(ufs, anos, territorio, pasta_cache=None, periodos_incompletos="excluir
                    "Por que este campo fica em branco, e o que acontece com quem não teve "
                    "assistência?")
 
+    comparar("Mortes em hospital", "LOCOCOR", LOCAIS, 0)
+    comparar("Mortes em casa", "LOCOCOR", LOCAIS, 2)
+    comparar("Mortes com assistência médica", "ASSISTMED",
+             (("Teve", "1"), ("Não teve", "2")), 0)
+    if all(c != "não mostrado" for c in celulas):
+        numeros = [_numero_de_percentual(c) for c in celulas]
+        percentuais.append(("Mortes fora da região de moradia", *numeros))
+
     # 5. Quem morre.
     texto.append("## 5. Quem morre")
     texto.append("Comparações dentro da mesma faixa de idade. A cor ou raça da declaração de "
@@ -383,7 +500,7 @@ def ficha(ufs, anos, territorio, pasta_cache=None, periodos_incompletos="excluir
                     obitos = _por_valor(recorte["RACACOR"],
                                         lambda e: e.split("|")[1] == faixa)[codigo]
                     pessoas = sum(censo.get((m, faixa, codigo), 0) for m in municipios)
-                    if obitos < MINIMO_CELULA or not pessoas:
+                    if obitos < MINIMO_OBITOS_TAXA or not pessoas:
                         celulas.append("—")
                     else:
                         celulas.append(_num(obitos * 1e5 / (pessoas * len(anos_censo))))
@@ -394,8 +511,8 @@ def ficha(ufs, anos, territorio, pasta_cache=None, periodos_incompletos="excluir
                        _tabela(["Idade", "Cor ou raça"] + titulos, linhas) if linhas
                        else "Nenhuma célula com óbitos suficientes.",
                        _confianca_campo("RACACOR", [(t, r) for t, r, _m in recortes])
-                       + " População do Censo 2022 (SIDRA, tabela 9606). Taxas com poucos "
-                         "óbitos variam muito.",
+                       + " População do Censo 2022 (SIDRA, tabela 9606). Não há taxa com menos de "
+                         "%d óbitos." % MINIMO_OBITOS_TAXA,
                        "As diferenças por cor se repetem em outros anos e no estado todo?")
     for faixa in faixas[1:]:
         texto += _item("Escolaridade de quem morreu, %s anos" % faixa,
@@ -451,9 +568,13 @@ def ficha(ufs, anos, territorio, pasta_cache=None, periodos_incompletos="excluir
                    "Os óbitos de mulheres em idade fértil e os acidentes são investigados?")
 
     # 7 em diante: hospitais.
-    temas = _ler_hospitais(dados_hospitais, regiao, uf) if dados_hospitais else {}
     for numero, (chave, titulo, confianca, pergunta) in enumerate(TEMAS, start=7):
         texto.append("## %d. %s" % (numero, titulo))
+        if temas.get(chave):
+            texto.append("Fonte: %s." % _fontes(fontes[chave]))
+        if chave == "internacoes" and temas.get(chave):
+            texto.append("Na coluna do estado, “atendidas na própria região” é a média das "
+                         "regiões, com cada uma pesando pelo seu número de internações.")
         if not temas.get(chave):
             texto.append("Sem dados nesta ficha. Gere o arquivo com o territorio-sus e informe "
                          "em --dados-hospitais.")
@@ -462,5 +583,26 @@ def ficha(ufs, anos, territorio, pasta_cache=None, periodos_incompletos="excluir
                        _tabela(["Item"] + titulos,
                                [[item] + valores for item, valores in temas[chave].items()]),
                        confianca, pergunta)
+    # Destaques, calculados com os números acima e colocados no topo.
+    for tema, item, descricao in (
+            ("internacoes", "Atendidas na própria região", "Internações atendidas na própria região"),
+            ("cancer", "Quimioterapia: feitas na própria região", "Quimioterapia feita na própria região"),
+            ("cancer", "Radioterapia: feitas na própria região", "Radioterapia feita na própria região")):
+        valores = temas.get(tema, {}).get(item)
+        if valores:
+            anos_fonte = " (%s)" % _fontes(fontes[tema])
+            percentuais.append((descricao + anos_fonte,
+                                *[_numero_de_percentual(v) for v in valores]))
+    destaques = chama_atencao(uf, esperanca, tuple(campo(qual, "prop_mal_definidas")),
+                              percentuais)
+    bloco = ["## O que chama atenção",
+             "\n".join("- " + f for f in destaques) if destaques
+             else "Nenhuma diferença para o estado passou da regra."]
+    if fontes:
+        todas = [f for lista in fontes.values() for f in lista]
+        bloco.append("Anos diferentes: a mortalidade é de %s; os hospitais vêm de %s."
+                     % (periodo, _fontes(todas)))
+    texto[onde_destaques:onde_destaques] = bloco
+
     texto.append("Mortalidade e hospitais aparecem lado a lado; um número não explica o outro.")
     return "\n\n".join(texto) + "\n"
