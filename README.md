@@ -119,7 +119,7 @@ O pacote agrega os registros durante a leitura e mantém contagens por municípi
 
 As faixas etárias e as fórmulas da tábua de vida abreviada foram portadas do projeto [EXPVIDA](https://github.com/vladimirsejas/EXPVIDA), que é a origem metodológica deste pacote. A incerteza dos indicadores é estimada por simulação de Poisson sobre as contagens de óbitos. A decomposição por faixa etária utiliza os anos-pessoa vividos em cada intervalo.
 
-Unidades territoriais abaixo dos limites configurados de óbitos ou população têm seus indicadores suprimidos. Unidades com menos de 100 óbitos por sexo e período são marcadas como instáveis.
+Unidades territoriais abaixo dos limites configurados de óbitos ou população têm seus indicadores suprimidos. A coluna `instavel` marca estimativas imprecisas: menos de 100 óbitos, intervalo de `e0` mais largo que 5 anos ou sem intervalo (convenção do pacote; veja [Dados inválidos e limitações](#dados-inválidos-e-limitações-conhecidas)).
 
 ## O que o código faz por dentro
 
@@ -352,6 +352,26 @@ from mosaico_sus.expectativa import procedencia
 
 print(procedencia("AC", "2015-2019", "uf"))
 ```
+
+## Dados inválidos e limitações conhecidas
+
+**Arquivos e cache**
+
+- DBF, DBC e ZIP cortados ou com cabeçalho incoerente são recusados com erro, sem leitura parcial.
+- O cache guarda o SHA-256 das contagens e de cada arquivo baixado. Arquivo alterado ou cortado é refeito. Isso protege contra dano acidental, não contra quem edita a pasta de propósito: use uma pasta de cache que só você possa alterar (no Linux, o padrão fica em `/tmp`).
+- O DATASUS republica arquivos (sobretudo os preliminares) e o pacote não percebe sozinho. Use `--atualizar` (em Python, `atualizar=True` em `expectativa_de_vida` ou o bloco `with atualizando():`).
+- Os downloads são por FTP sem criptografia e o DATASUS não publica somas de verificação: só o tamanho é conferido contra o servidor, quando ele informa.
+- Caches de versões anteriores são refeitos, o que exige novo download.
+
+**Dados e cálculos**
+
+- Código de idade do SIM ignorado ou fora dos limites do layout é descartado e contado em `registros_descartados`. O layout publicado numera as unidades menores que 1 ano de forma diferente da observada nos arquivos; o pacote aceita as unidades 0 a 3.
+- Pesos ou população não finitos são recusados. Faixa etária com peso e sem população deixa a taxa padronizada vazia, nunca zero.
+- Vazio significa ausência de informação, denominador inválido ou supressão; zero significa nenhum óbito observado em população existente.
+- Municípios pequenos: a tábua pode dar valores implausíveis (Jordão, 2010-2014, 110,6 anos). No Acre, em 2000-2024, 49 das 113 estimativas publicadas saem como instáveis.
+- `sexo="0"` soma óbitos e pessoas-ano dos dois sexos; os coeficientes das faixas 0 e 1-4 são a média dos de homens e mulheres. É uma convenção do pacote, não vem do EXPVIDA.
+- A simulação de Poisson sorteia só os óbitos. Uma faixa sem óbitos observados sorteia sempre zero, sem incerteza. Se mais de 2,5% das simulações não permitem montar a tábua, o intervalo fica vazio.
+- O SIM tem sub-registro e causas mal definidas, desiguais entre municípios; o pacote não corrige nenhum dos dois.
 
 ## Interpretação e limites
 
