@@ -181,21 +181,48 @@ def blast(dados, pos=0):
 
 
 def dbc_para_dbf(bruto):
+    if len(bruto) < 10:
+        raise ValueError("arquivo DBC incompleto: cabeçalho ausente")
     tam_cab = struct.unpack("<H", bruto[8:10])[0]
-    return bruto[:tam_cab] + blast(bruto, tam_cab + 4)
-
-
+    try:
+        return bruto[:tam_cab] + blast(bruto, tam_cab + 4)
+    except ValueError as erro:
+        raise ValueError("arquivo DBC incompleto ou corrompido: %s" % erro) from erro
 
 
 def ler_dbf(dbf):
+    """Cabeçalho do DBF: (registros, tamanho do cabeçalho, do registro, colunas).
+
+    Recusa (ValueError) arquivos em que o cabeçalho não bate com o conteúdo:
+    faltando ou sobrando registros, campos que não somam o tamanho do registro
+    ou registros desalinhados. Depois do último registro só se aceita o
+    marcador de fim de arquivo (0x1A).
+    """
+    if len(dbf) < 33:
+        raise ValueError("arquivo DBF incompleto: cabeçalho ausente")
     n_reg, tam_cab, tam_reg = struct.unpack("<IHH", dbf[4:12])
+    if tam_cab < 33 or tam_cab > len(dbf):
+        raise ValueError("arquivo DBF incompleto ou com cabeçalho inválido")
     campos, p = [], 32
-    while dbf[p] != 0x0D:
+    while p < tam_cab and dbf[p] != 0x0D:
+        if p + 32 > tam_cab:
+            raise ValueError("cabeçalho do DBF inválido: descritor de campo cortado")
         nome = dbf[p:p + 11].split(b"\x00")[0].decode("latin-1")
         campos.append((nome, dbf[p + 16]))
         p += 32
+    if p >= tam_cab:
+        raise ValueError("cabeçalho do DBF inválido: sem o fim da lista de campos")
     pos, cols = 1, []
     for nome, tam in campos:
         cols.append((nome, pos, pos + tam))
         pos += tam
+    if not campos or pos != tam_reg:
+        raise ValueError("cabeçalho do DBF inválido: os campos não somam o tamanho do registro")
+    fim = tam_cab + n_reg * tam_reg
+    if len(dbf) < fim:
+        raise ValueError("arquivo DBF incompleto: faltam registros")
+    if dbf[fim:] not in (b"", b"\x1a"):
+        raise ValueError("arquivo DBF incoerente: há mais dados do que o cabeçalho anuncia")
+    if any(marca not in (0x20, 0x2A) for marca in dbf[tam_cab:fim:tam_reg]):
+        raise ValueError("arquivo DBF corrompido: registros desalinhados")
     return n_reg, tam_cab, tam_reg, cols
