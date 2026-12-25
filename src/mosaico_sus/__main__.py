@@ -18,8 +18,9 @@ def main(argv=None):
     parser.add_argument("--anos", default=None, help="Faixa, por exemplo 2015-2019")
     parser.add_argument("--ano-inicial", type=int, default=None, help="Alternativa a --anos: primeiro ano")
     parser.add_argument("--ano-final", type=int, default=None, help="Alternativa a --anos: último ano")
-    parser.add_argument("--nivel", choices=("municipio", "microrregiao", "uf", "brasil", "porte"), required=True,
-                        help="porte (classes de tamanho dos municípios) só com --taxa")
+    parser.add_argument("--nivel", choices=("municipio", "microrregiao", "regiao_saude", "uf", "brasil", "porte"), required=True,
+                        help="regiao_saude usa a lista de Regiões de Saúde do pacote (junho de 2026); "
+                             "porte (classes de tamanho dos municípios) só com --taxa")
     parser.add_argument("--sexo", choices=("1", "2", "0"), default=None,
                         help="1 homens, 2 mulheres, 0 ambos somados; sem a opção, uma linha por sexo")
     parser.add_argument("--saida", required=True, help="Arquivo CSV de saída")
@@ -55,6 +56,8 @@ def main(argv=None):
                         help="Em vez da tábua de vida, decompõe e0 de cada território menos e0 da "
                              "referência (soma das UFs pedidas) por idade e grupo de causa (Arriaga)")
     args = parser.parse_args(argv)
+    if args.decomposicao and args.nivel in ("brasil", "porte"):
+        parser.error("--decomposicao só aceita --nivel municipio, microrregiao, regiao_saude ou uf")
     if args.urbanizacao:
         if args.causa is not None or args.qualidade or args.sexo is not None:
             parser.error("--urbanizacao não aceita --causa, --qualidade nem --sexo")

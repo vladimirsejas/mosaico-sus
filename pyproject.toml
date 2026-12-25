@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mosaico-sus"
-version = "0.12.2"
+version = "0.13.0"
 description = "Indicadores territoriais de saúde a partir de dados públicos do SUS"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -17,6 +17,9 @@ test = ["pytest>=7", "pytest-cov>=5"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+mosaico_sus = ["dados/*.csv"]
 
 [tool.pytest.ini_options]
 markers = ["rede: teste que depende de acesso à rede"]

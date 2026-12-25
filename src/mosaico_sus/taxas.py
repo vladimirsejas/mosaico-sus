@@ -16,7 +16,8 @@ os sexos, as mesmas 18 faixas etárias da tábua de vida), estimativa
 ancorada no Censo 2010. Outra população padrão pode ser passada em
 padrao= como lista de 18 pesos.
 
-nivel aceita, além de "municipio", "microrregiao", "uf" e "brasil", o nível
+nivel aceita, além de "municipio", "microrregiao", "regiao_saude", "uf" e
+"brasil", o nível
 "porte": os municípios são agrupados pela população média no período, nas
 classes definidas por limites_porte (padrão: até 50 mil, de 50 mil a 100
 mil e acima de 100 mil habitantes, como em Soares Filho et al.).
@@ -28,6 +29,7 @@ import warnings
 from .causas import filtrar_por_causa, validar_causa
 from .datasus import CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, ler_cadmun
 from .idades import NG
+from .regioes import avisar_sem_regiao
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO
 from .territorio import (
     PERIODOS, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
@@ -150,7 +152,7 @@ def taxa_por_causa(ufs, anos, nivel, causa, sexo=None, pasta_cache=None,
     desconhecidas = [uf for uf in ufs if uf not in exp.COD_UF]
     if desconhecidas:
         raise ValueError("UF inválida: " + ", ".join(desconhecidas))
-    if nivel not in ("municipio", "microrregiao", "uf", "brasil", "porte"):
+    if nivel not in ("municipio", "microrregiao", "regiao_saude", "uf", "brasil", "porte"):
         raise ValueError("nível territorial inválido")
     if sexo not in (None, "1", "2", "0"):
         raise ValueError("sexo deve ser None, '1', '2' ou '0' (ambos os sexos somados)")
@@ -202,6 +204,10 @@ def taxa_por_causa(ufs, anos, nivel, causa, sexo=None, pasta_cache=None,
         habitantes = {}
         for (m, _s), grupos in pop_mun.items():
             habitantes[m] = habitantes.get(m, 0.0) + sum(grupos) / len(anos_periodo)
+        obitos_mun = {}
+        for (m, _s), grupos in obt_mun.items():
+            obitos_mun[m] = obitos_mun.get(m, 0) + sum(grupos)
+        avisar_sem_regiao(nivel, set(habitantes) | set(obitos_mun), obitos_mun)
         soma = {}
         for chave in set(pop_mun) | set(obt_mun):
             m, s = chave

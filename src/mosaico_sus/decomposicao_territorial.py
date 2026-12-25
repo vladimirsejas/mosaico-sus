@@ -21,6 +21,7 @@ from .arriaga import decompor
 from .datasus import CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, ler_cadmun
 from .idades import NG
 from .privacidade import MINIMO_OBITOS
+from .regioes import avisar_sem_regiao
 from .tabua import tabua_de_vida
 from .territorio import (
     PERIODOS, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
@@ -111,8 +112,8 @@ def decomposicao_territorial(ufs, anos, nivel, sexo="0", pasta_cache=None,
     desconhecidas = [uf for uf in ufs if uf not in exp.COD_UF]
     if desconhecidas:
         raise ValueError("UF inválida: " + ", ".join(desconhecidas))
-    if nivel not in ("municipio", "microrregiao", "uf"):
-        raise ValueError("nivel deve ser municipio, microrregiao ou uf")
+    if nivel not in ("municipio", "microrregiao", "regiao_saude", "uf"):
+        raise ValueError("nivel deve ser municipio, microrregiao, regiao_saude ou uf")
     if sexo not in ("1", "2", "0"):
         raise ValueError("sexo deve ser '1', '2' ou '0' (ambos)")
     validar_periodos_incompletos(periodos_incompletos)
@@ -133,6 +134,7 @@ def decomposicao_territorial(ufs, anos, nivel, sexo="0", pasta_cache=None,
     linhas = []
     for periodo, anos_periodo in periodos.items():
         por_unidade = {}
+        obitos_mun = {}
         for ano in anos_periodo:
             for (m, s), grupos in exp._populacao_do_ano(CAMINHO_POP % (ano % 100), cache).items():
                 if m in municipios and (sexo == "0" or s == sexo):
@@ -148,6 +150,7 @@ def decomposicao_territorial(ufs, anos, nivel, sexo="0", pasta_cache=None,
                 for (m, s, g, c), n in contagens.items():
                     if m not in municipios or (sexo != "0" and s != sexo):
                         continue
+                    obitos_mun[m] = obitos_mun.get(m, 0) + n
                     unidade = _unidade(m, cadastro, nivel)
                     if unidade is None:
                         continue
@@ -156,6 +159,7 @@ def decomposicao_territorial(ufs, anos, nivel, sexo="0", pasta_cache=None,
                     destino = por_unidade.setdefault(unidade, _vazio())
                     destino["obt"][g] += n
                     destino["grp"][grupo_cache[c]][g] += n
+        avisar_sem_regiao(nivel, obitos_mun, obitos_mun)
         referencia = _vazio()
         for dados in por_unidade.values():
             _somar(referencia, dados)
