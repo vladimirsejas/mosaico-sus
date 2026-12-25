@@ -45,6 +45,8 @@ Também é possível executar pela linha de comando:
 python -m mosaico_sus --uf AC --anos 2015-2019 --nivel municipio --saida acre.csv
 ```
 
+Nos níveis `municipio` e `uf`, a coluna `nome` traz o nome do município ou a sigla da UF. Para o país inteiro, use `--uf BR` (baixa as 27 UFs; o primeiro cálculo demora).
+
 Os níveis aceitos são `municipio`, `microrregiao`, `regiao_saude`, `uf` e `brasil`. O sexo `1` representa homens e `2` representa mulheres. Quando omitido, os dois sexos são calculados.
 
 ### Regiões de Saúde (`nivel="regiao_saude"`)
