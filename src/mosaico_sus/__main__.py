@@ -5,10 +5,13 @@ import csv
 
 from .exportacao import exportar_json
 from .expectativa import COD_UF, expectativa_de_vida
+from .apvp import LIMITE_PADRAO, anos_potenciais_perdidos
 from .censo import urbanizacao
 from .covariaveis import estrutura_etaria, pib_per_capita
 from .decomposicao_territorial import decomposicao_territorial
+from .evitaveis import mortes_evitaveis
 from .qualidade import qualidade_do_registro
+from .relatorio import relatorio
 from .taxas import taxa_por_causa
 
 
@@ -55,6 +58,19 @@ def main(argv=None):
     parser.add_argument("--decomposicao", action="store_true",
                         help="Em vez da tábua de vida, decompõe e0 de cada território menos e0 da "
                              "referência (soma das UFs pedidas) por idade e grupo de causa (Arriaga)")
+    parser.add_argument("--evitaveis", action="store_true",
+                        help="Em vez da tábua de vida, grava as mortes evitáveis (lista brasileira, "
+                             "0-4 e 5-74 anos) por grupo, com taxas; evitável não "
+                             "significa que cada morte teria sido evitada")
+    parser.add_argument("--apvp", action="store_true",
+                        help="Em vez da tábua de vida, grava os anos potenciais de vida perdidos "
+                             "por grupo de causa")
+    parser.add_argument("--limite-apvp", type=int, default=None,
+                        help="Idade limite dos anos potenciais de vida perdidos (padrão 70)")
+    parser.add_argument("--relatorio", action="store_true",
+                        help="Grava em --saida um relatório em Markdown do --territorio")
+    parser.add_argument("--territorio", default=None,
+                        help="Código ou nome do território do --relatorio (nas UFs, o código ou a sigla)")
     args = parser.parse_args(argv)
     if any(uf.upper() == "BR" for uf in args.uf):
         if len(args.uf) > 1:
@@ -74,10 +90,45 @@ def main(argv=None):
         anos = "%d-%d" % (args.ano_inicial, args.ano_final)
     elif args.ano_inicial is not None or args.ano_final is not None:
         parser.error("use --anos ou --ano-inicial/--ano-final, não os dois")
-    escolhidos = [n for n in ("qualidade", "pib", "estrutura_etaria", "taxa", "decomposicao")
-                  if getattr(args, n)]
+    escolhidos = [n for n in ("qualidade", "pib", "estrutura_etaria", "taxa", "decomposicao",
+                              "evitaveis", "apvp", "relatorio") if getattr(args, n)]
     if len(escolhidos) > 1:
-        parser.error("use só uma entre --qualidade, --pib, --estrutura-etaria, --taxa e --decomposicao")
+        parser.error("use só uma entre --qualidade, --pib, --estrutura-etaria, --taxa, "
+                     "--decomposicao, --evitaveis, --apvp e --relatorio")
+    if args.limite_apvp is not None and not args.apvp:
+        parser.error("--limite-apvp só funciona com --apvp")
+    if args.territorio is not None and not args.relatorio:
+        parser.error("--territorio só funciona com --relatorio")
+    if args.evitaveis or args.apvp or args.relatorio:
+        if args.causa is not None or args.simulacoes is not None or args.metadados is not None:
+            parser.error("--evitaveis, --apvp e --relatorio não aceitam --causa, --simulacoes "
+                         "nem --metadados")
+        if args.nivel == "porte":
+            parser.error("--nivel porte só funciona com --taxa")
+        periodos = "incluir" if args.incluir_periodos_incompletos else "excluir"
+        if args.relatorio:
+            if args.territorio is None:
+                parser.error("--relatorio precisa de --territorio (código ou nome)")
+            if args.sexo is not None or args.json is not None:
+                parser.error("--relatorio não aceita --sexo nem --json")
+            try:
+                texto = relatorio(args.uf, anos, args.nivel, args.territorio,
+                                  pasta_cache=args.cache, periodos_incompletos=periodos)
+            except ValueError as erro:
+                parser.error(str(erro))
+            with open(args.saida, "w", encoding="utf-8") as arquivo:
+                arquivo.write(texto)
+            print("Arquivo gravado: " + args.saida)
+            return
+        opcoes = {"pasta_cache": args.cache, "periodos_incompletos": periodos}
+        if args.apvp:
+            limite = LIMITE_PADRAO if args.limite_apvp is None else args.limite_apvp
+            linhas = anos_potenciais_perdidos(args.uf, anos, args.nivel, args.sexo,
+                                              limite=limite, **opcoes)
+        else:
+            linhas = mortes_evitaveis(args.uf, anos, args.nivel, args.sexo, **opcoes)
+        _gravar(linhas, args)
+        return
     if args.decomposicao:
         if args.causa is not None or args.simulacoes is not None or args.metadados is not None:
             parser.error("--decomposicao não aceita --causa, --simulacoes nem --metadados")
@@ -155,4 +206,6 @@ def _gravar(linhas, args):
 
 
 if __name__ == "__main__":
-    main()
+    from .erros import executar
+
+    executar(main)

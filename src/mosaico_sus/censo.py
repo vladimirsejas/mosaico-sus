@@ -12,10 +12,11 @@ variável 93 (população residente), classificação 1 (situação do domicíli
 """
 
 import json
+import logging
 import time
 import urllib.request
 
-from .datasus import CAMINHO_CADMUN, ler_cadmun
+from .datasus import ErroDownload
 from .regioes import avisar_sem_regiao
 
 SIDRA = "https://apisidra.ibge.gov.br/values"
@@ -35,6 +36,7 @@ SITUACAO = {"0": "total", "6795": "total", "1": "urbana", "2": "rural"}
 def baixar_sidra(consulta, timeout=300, tentativas=4, espera_base=5):
     """Baixa uma consulta da API do SIDRA e devolve a lista JSON."""
     ultimo_erro = None
+    logging.getLogger("mosaico_sus.progresso").info("Consultando o IBGE (SIDRA)...")
     for tentativa in range(1, tentativas + 1):
         try:
             with urllib.request.urlopen(SIDRA + consulta, timeout=timeout) as resposta:
@@ -43,7 +45,7 @@ def baixar_sidra(consulta, timeout=300, tentativas=4, espera_base=5):
             ultimo_erro = erro
             if tentativa < tentativas:
                 time.sleep(espera_base * tentativa)
-    raise RuntimeError("Falha ao consultar o SIDRA %s após %d tentativas: %s"
+    raise ErroDownload("Falha ao consultar o SIDRA %s após %d tentativas: %s"
                        % (consulta, tentativas, ultimo_erro)) from ultimo_erro
 
 
@@ -114,7 +116,7 @@ def urbanizacao(ufs, nivel, anos_censo=ANOS_CENSO, pasta_cache=None):
     if invalidos:
         raise ValueError("Censos disponíveis: " + ", ".join(map(str, ANOS_CENSO)))
     cache = exp._pasta_cache(pasta_cache)
-    cadastro = ler_cadmun(exp._ler_cache(CAMINHO_CADMUN, cache))
+    cadastro = exp._cadastro(cache)
     codigos_uf = {exp.COD_UF[uf] for uf in ufs}
     municipios = {m for m, item in cadastro.items() if item.get("uf") in codigos_uf}
 

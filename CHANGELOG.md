@@ -1,5 +1,15 @@
 # Histórico de alterações
 
+## 0.16.0
+
+- `--evitaveis`: mortes evitáveis pela Lista Brasileira (0-4 e 5-74 anos).
+- `--apvp`: anos potenciais de vida perdidos por grupo de causa.
+- `--relatorio --territorio`: relatório em Markdown de um território.
+- O cache é gravado de forma atômica; arquivo corrompido é baixado de novo uma vez; o tamanho do download por FTP é conferido; duas execuções no mesmo cache não se atrapalham.
+- Na linha de comando, erros previsíveis saem como uma frase em português, sem traceback, e o progresso dos downloads vai para o erro padrão.
+- Testes com internet são pulados com aviso sem acesso; CI também em Windows e Python 3.13.
+- Nenhum indicador existente muda de valor.
+
 ## 0.15.0 (comparação entre períodos e territórios)
 
 Nenhum número das saídas anteriores muda.

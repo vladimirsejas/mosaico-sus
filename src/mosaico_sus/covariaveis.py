@@ -10,7 +10,7 @@ períodos de territorio.PERIODOS, como expectativa_de_vida.
 import warnings
 
 from .censo import _chave, baixar_sidra
-from .datasus import CAMINHO_CADMUN, CAMINHO_POP, ler_cadmun
+from .datasus import CAMINHO_POP
 from .regioes import avisar_sem_regiao
 from .territorio import (
     PERIODOS, _identificacao, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
@@ -73,7 +73,7 @@ def _preparar(ufs, anos, nivel, pasta_cache, periodos_incompletos, primeiro_ano=
                       + ". Peça todos os anos do período ou use periodos_incompletos='incluir'.",
                       UserWarning, stacklevel=3)
     cache = exp._pasta_cache(pasta_cache)
-    cadastro = ler_cadmun(exp._ler_cache(CAMINHO_CADMUN, cache))
+    cadastro = exp._cadastro(cache)
     codigos_uf = {exp.COD_UF[uf] for uf in ufs}
     municipios = {m for m, item in cadastro.items() if item.get("uf") in codigos_uf}
     return exp, cache, cadastro, municipios, periodos

@@ -100,7 +100,7 @@ def test_cli(ambiente, tmp_path):
               "--saida", str(saida)])
 
 
-@pytest.mark.rede
+@pytest.mark.rede("apisidra.ibge.gov.br")
 def test_pib_rio_claro_confere_com_o_sidra(tmp_path):
     """PIB a preços correntes de Rio Claro (SP) publicado pelo IBGE, em mil reais."""
     assert covariaveis._pib_do_ano(2010, expectativa._pasta_cache(None))["354390"] == 5639384
