@@ -4,6 +4,7 @@ import warnings
 from collections import defaultdict
 
 from .idades import NG
+from .plausibilidade import DIFERENCA_MAXIMA, LIMITE_HOMENS, LIMITE_MULHERES
 from .regioes import avisar_sem_regiao, regiao_do_municipio
 from .tabua import tabua_de_vida
 from .incerteza import intervalo_causa, intervalo_e0
@@ -179,6 +180,40 @@ def _juntar_sexos(dados):
     for (ano, municipio, _sexo), valores in dados.items():
         _somar(junto[(ano, municipio, "0")], valores)
     return junto
+
+
+def _esvaziar_implausiveis(linhas):
+    """Apaga a esperança de vida que é ao mesmo tempo instável e implausível.
+
+    Os limites são os de plausibilidade.py; a linha ganha
+    suprimido_por="implausivel".
+    """
+    marcadas = set()
+    pares = {}
+    for i, l in enumerate(linhas):
+        if l.get("e0") is None:
+            continue
+        sexo = l["sexo"]
+        limite = {"1": LIMITE_HOMENS, "2": LIMITE_MULHERES}.get(
+            sexo, (LIMITE_HOMENS + LIMITE_MULHERES) / 2)
+        if l["e0"] > limite:
+            marcadas.add(i)
+        pares.setdefault((l["codigo"], l["periodo"]), {})[sexo] = i
+    for par in pares.values():
+        if "1" in par and "2" in par:
+            diferenca = linhas[par["2"]]["e0"] - linhas[par["1"]]["e0"]
+            if diferenca < 0 or diferenca > DIFERENCA_MAXIMA:
+                marcadas.update((par["1"], par["2"]))
+    for i in marcadas:
+        l = linhas[i]
+        if not l["instavel"]:
+            continue
+        for campo in ("e0", "e0_80", "e15", "e40", "e60", "e0_ic_inf", "e0_ic_sup",
+                      "e0_cenario", "ganho_e0_cenario") + CAMPOS_CAUSA:
+            if campo in l:
+                l[campo] = None
+        l["suprimido_por"] = "implausivel"
+    return linhas
 
 
 def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sexos=False,

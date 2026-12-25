@@ -368,7 +368,7 @@ print(procedencia("AC", "2015-2019", "uf"))
 - Código de idade do SIM ignorado ou fora dos limites do layout é descartado e contado em `registros_descartados`. O layout publicado numera as unidades menores que 1 ano de forma diferente da observada nos arquivos; o pacote aceita as unidades 0 a 3.
 - Pesos ou população não finitos são recusados. Faixa etária com peso e sem população deixa a taxa padronizada vazia, nunca zero.
 - Vazio significa ausência de informação, denominador inválido ou supressão; zero significa nenhum óbito observado em população existente.
-- Municípios pequenos: a tábua pode dar valores implausíveis (Jordão, 2010-2014, 110,6 anos). No Acre, em 2000-2024, 49 das 113 estimativas publicadas saem como instáveis.
+- Municípios pequenos: a tábua pode dar valores implausíveis. Uma estimativa instável e fora dos limites de `plausibilidade.py` (e0 acima de 85 anos em homens, 90 em mulheres, ou diferença entre os sexos abaixo de 0 ou acima de 15) fica vazia, com `suprimido_por="implausivel"`. No Acre, em 2000-2024, 49 das 113 estimativas publicadas saem como instáveis.
 - `sexo="0"` soma óbitos e pessoas-ano dos dois sexos; os coeficientes das faixas 0 e 1-4 são a média dos de homens e mulheres. É uma convenção do pacote, não vem do EXPVIDA.
 - A simulação de Poisson sorteia só os óbitos. Uma faixa sem óbitos observados sorteia sempre zero, sem incerteza. Se mais de 2,5% das simulações não permitem montar a tábua, o intervalo fica vazio.
 - O SIM tem sub-registro e causas mal definidas, desiguais entre municípios; o pacote não corrige nenhum dos dois.

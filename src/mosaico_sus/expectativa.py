@@ -25,6 +25,7 @@ from .regioes import NIVEL as NIVEL_REGIAO, ORIGEM as ORIGEM_REGIOES
 from .territorio import (
     SEMENTE, SIMULACOES, agregar, periodos_incompletos_dos_anos,
     validar_periodos_incompletos, validar_simulacoes,
+    _esvaziar_implausiveis,
 )
 
 COD_UF = {
@@ -477,7 +478,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
                         for nome, _, faltam in incompletos)
             + ". Peça todos os anos do período ou use periodos_incompletos='incluir'.",
             UserWarning, stacklevel=2)
-    linhas = suprimir(linhas)
+    linhas = _esvaziar_implausiveis(suprimir(linhas))
     if causa is not None:
         for linha in linhas:
             linha["causa"] = causa
