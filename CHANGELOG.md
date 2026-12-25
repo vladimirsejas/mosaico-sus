@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 0.17.0
+
+- `--tendencia` (e `--serie`): tendência anual da esperança de vida e das taxas, com IC 95%.
+- `--prematura`: probabilidade de morrer entre 30 e 70 anos (método OMS, ODS 3.4.1).
+- `--persistencia`: municípios persistentemente abaixo da esperança de vida do estado.
+- `--causa` com `--reducao`: redução parcial da causa, de 0 a 100%.
+- O relatório de território ganhou três seções; o nome do território é aceito sem acentos.
+- Nenhum indicador existente muda de valor.
+
 ## 0.16.0
 
 - `--evitaveis`: mortes evitáveis pela Lista Brasileira (0-4 e 5-74 anos).

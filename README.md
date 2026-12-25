@@ -90,6 +90,22 @@ Os comandos mostram no terminal o que está sendo baixado (UF e ano) e, quando a
 
 Os testes que dependem de internet (marcados `rede`) são pulados com aviso quando o servidor não responde.
 
+## Tendências, morte prematura, desvantagem persistente e cenários
+
+```bash
+python -m mosaico_sus --uf AC --anos 2000-2024 --nivel uf --tendencia --serie serie.csv --saida tendencia.csv
+python -m mosaico_sus --uf AC --anos 2000-2024 --nivel uf --prematura --saida prematura.csv
+python -m mosaico_sus --uf AC --anos 2000-2024 --nivel municipio --persistencia --saida persistencia.csv
+python -m mosaico_sus --uf AC --anos 2022-2024 --nivel uf --causa circulatorias --reducao 20 --saida cenario.csv
+```
+
+- `--tendencia`: anos de esperança de vida ganhos por ano (reta) e variação percentual anual da taxa padronizada (log-linear), com IC 95% e classificação (subindo, caindo, sem tendência distinguível). Exige 5 anos ou mais, todos com valor: se um ano é suprimido ou a taxa é zero, a linha diz por que não estimou. É uma única reta, **não é joinpoint**. O intervalo supõe anos independentes; 2020-2021 (pandemia) e municípios pequenos distorcem a leitura. No Acre, em 2000-2024, 19 dos 22 municípios ficaram sem estimativa.
+- `--prematura`: probabilidade de morrer entre 30 e 70 anos, todas as causas e as quatro doenças crônicas do ODS 3.4.1 (I00-I99, C00-C97, E10-E14, J30-J98), pelo método do documento da OMS [NCD Global Monitoring Framework](https://www.who.int/publications/m/item/noncommunicable-diseases-global-monitoring-framework-indicator-definitions-and-specifications) (2014, p. 6), citado nos [metadados do ODS 3.4.1](https://unstats.un.org/sdgs/metadata/files/Metadata-03-04-01.pdf). Sem redistribuição de causas mal definidas nem correção de sub-registro, portanto não é a estimativa da OMS.
+- `--persistencia`: municípios com esperança de vida abaixo da do estado, com o intervalo da diferença sem incluir zero, em todos os períodos completos (mínimo 3). Descritivo. Um registro de óbitos melhor (por exemplo, na capital) pode fazer um município parecer pior que o resto do estado.
+- `--causa ... --reducao 20`: cenário com 20% menos óbitos pela causa (colunas `e0_cenario` e `ganho_e0_cenario`). 0% é o observado e 100% é a causa eliminada. É um cenário matemático, **não uma previsão**.
+
+O relatório do território (`--relatorio`) inclui a chance de morrer entre 30 e 70 anos, a tendência (se os anos pedidos somarem 5 ou mais) e, nos municípios com 3 períodos ou mais, a comparação persistente com o estado.
+
 ## Dados de origem
 
 - **Óbitos:** Sistema de Informações sobre Mortalidade (SIM), arquivos DBC disponibilizados pelo DATASUS.
