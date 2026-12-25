@@ -12,7 +12,7 @@ MUN = "120040"
 
 def _ambiente(monkeypatch):
     populacao = {(MUN, s): 10000 for s in ("1", "2")}
-    obitos = {(MUN, s, g, "I219"): 10 + g for s in ("1", "2") for g in range(18)}
+    obitos = {(MUN, s, g, "I219"): 40 + 8 * g for s in ("1", "2") for g in range(18)}
     instalar(monkeypatch, [(MUN, "12", "1200")], populacao, obitos)
 
 

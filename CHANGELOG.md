@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## Não publicado
+
+- `--ficha`: ficha em linguagem simples de uma Região de Saúde; `--dados-hospitais` junta o arquivo do territorio-sus.
+- Cache versão 4: soma também os campos da ficha, sem registro individual (caches antigos são refeitos).
+- Esperança de vida ao mesmo tempo instável e implausível passa a ficar vazia (`suprimido_por="implausivel"`).
+
 ## 0.17.0
 
 - `--tendencia` (e `--serie`): tendência anual da esperança de vida e das taxas, com IC 95%.

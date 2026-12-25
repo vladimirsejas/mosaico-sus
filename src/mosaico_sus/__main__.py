@@ -14,6 +14,7 @@ from .evitaveis import mortes_evitaveis
 from .prematura import morte_prematura
 from .qualidade import qualidade_do_registro
 from .relatorio import relatorio
+from .ficha import ficha
 from .taxas import taxa_por_causa
 from .tendencias import tendencias
 
@@ -77,6 +78,12 @@ def _main(argv):
                         help="Idade limite dos anos potenciais de vida perdidos (padrão 70)")
     parser.add_argument("--relatorio", action="store_true",
                         help="Grava em --saida um relatório em Markdown do --territorio")
+    parser.add_argument("--ficha", action="store_true",
+                        help="Grava em --saida a ficha em linguagem simples da Região de Saúde "
+                             "do --territorio")
+    parser.add_argument("--dados-hospitais", default=None,
+                        help="Com --ficha, arquivo CSV gerado pelo territorio-sus (leitos, "
+                             "internações e tratamento do câncer)")
     parser.add_argument("--territorio", default=None,
                         help="Código ou nome do território do --relatorio (nas UFs, o código ou a sigla)")
     parser.add_argument("--tendencia", action="store_true",
@@ -119,7 +126,7 @@ def _main(argv):
     elif args.ano_inicial is not None or args.ano_final is not None:
         parser.error("use --anos ou --ano-inicial/--ano-final, não os dois")
     escolhidos = [n for n in ("qualidade", "pib", "estrutura_etaria", "taxa", "decomposicao",
-                              "evitaveis", "apvp", "relatorio", "tendencia", "prematura",
+                              "evitaveis", "apvp", "relatorio", "ficha", "tendencia", "prematura",
                               "persistencia") if getattr(args, n)]
     if len(escolhidos) > 1:
         parser.error("use só uma entre --qualidade, --pib, --estrutura-etaria, --taxa, "
@@ -161,8 +168,28 @@ def _main(argv):
         return
     if args.limite_apvp is not None and not args.apvp:
         parser.error("--limite-apvp só funciona com --apvp")
-    if args.territorio is not None and not args.relatorio:
-        parser.error("--territorio só funciona com --relatorio")
+    if args.territorio is not None and not (args.relatorio or args.ficha):
+        parser.error("--territorio só funciona com --relatorio ou --ficha")
+    if args.dados_hospitais is not None and not args.ficha:
+        parser.error("--dados-hospitais só funciona com --ficha")
+    if args.ficha:
+        if args.territorio is None:
+            parser.error("--ficha precisa de --territorio (nome da Região de Saúde)")
+        if (args.causa is not None or args.simulacoes is not None or args.metadados is not None
+                or args.sexo is not None or args.json is not None):
+            parser.error("--ficha não aceita --causa, --simulacoes, --metadados, --sexo nem --json")
+        if args.nivel not in (None, "regiao_saude"):
+            parser.error("--ficha é sempre por região de saúde (--nivel regiao_saude)")
+        try:
+            texto = ficha(args.uf, anos, args.territorio, pasta_cache=args.cache,
+                          periodos_incompletos="incluir" if args.incluir_periodos_incompletos
+                          else "excluir", dados_hospitais=args.dados_hospitais)
+        except (ValueError, OSError) as erro:
+            parser.error(str(erro))
+        with open(args.saida, "w", encoding="utf-8") as arquivo:
+            arquivo.write(texto)
+        print("Arquivo gravado: " + args.saida)
+        return
     if args.evitaveis or args.apvp or args.relatorio:
         if args.causa is not None or args.simulacoes is not None or args.metadados is not None:
             parser.error("--evitaveis, --apvp e --relatorio não aceitam --causa, --simulacoes "
