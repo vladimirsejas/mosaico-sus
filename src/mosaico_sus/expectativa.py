@@ -133,7 +133,8 @@ def _cadastro(cache):
 # Cache agregado: em vez de guardar o arquivo bruto do DATASUS (dezenas de
 # megabytes por UF e ano), guarda só as contagens já somadas, comprimidas.
 # Os resultados são idênticos aos calculados a partir do arquivo bruto.
-VERSAO_AGREGADO = 1
+# 2: códigos de idade inválidos deixaram de contar como menores de 1 ano.
+VERSAO_AGREGADO = 2
 TAMANHO_CAUSA_AGREGADO = 4
 
 

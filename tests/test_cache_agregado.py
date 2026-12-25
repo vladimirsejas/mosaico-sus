@@ -77,7 +77,7 @@ def test_agregado_corrompido_e_refeito(monkeypatch, tmp_path):
     agregado.write_bytes(b"lixo")
     assert expectativa._contagens_sim(caminho, tmp_path) == certo
     with gzip.open(agregado, "rt", encoding="utf-8") as f:
-        assert '"versao":1' in f.read()
+        assert '"versao":2' in f.read()
 
 
 def test_arquivo_sem_causabas_funciona_sem_causa_e_recusa_com_causa(monkeypatch, tmp_path):

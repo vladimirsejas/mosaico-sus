@@ -87,14 +87,31 @@ def baixar(caminho, timeout=300, tentativas=4, espera_base=5):
     ) from ultimo_erro
 
 
-def _grupo_bytes(idade_bytes):
-    """Converte a idade codificada no SIM em grupo etário."""
-    texto = idade_bytes.decode("latin-1").strip()
-    if len(texto) != 3 or not texto.isdigit() or texto[0] == "9":
+# Limites do subcampo de quantidade nas unidades menores que 1 ano: 0 minutos,
+# 1 horas (até 59 porque o layout publicado chama a unidade 1 de minutos),
+# 2 dias (ou horas, no layout), 3 meses.
+_LIMITES_MENOR_DE_1 = {"0": (1, 59), "1": (0, 59), "2": (0, 29), "3": (0, 11)}
+
+
+def _idade_em_anos(texto):
+    """Anos completos de um código IDADE do SIM; None se ignorado ou inválido."""
+    if len(texto) != 3 or any(c not in "0123456789" for c in texto):
         return None
     unidade, valor = texto[0], int(texto[1:])
-    anos = valor if unidade == "4" else (100 + valor if unidade == "5" else 0)
-    return grupo_da_idade(anos)
+    if unidade == "4":
+        return valor
+    if unidade == "5":
+        return 100 + valor
+    limites = _LIMITES_MENOR_DE_1.get(unidade)
+    if limites is None or not limites[0] <= valor <= limites[1]:
+        return None
+    return 0
+
+
+def _grupo_bytes(idade_bytes):
+    """Converte a idade codificada no SIM em grupo etário."""
+    anos = _idade_em_anos(idade_bytes.decode("latin-1").strip())
+    return None if anos is None else grupo_da_idade(anos)
 
 
 def contar_obitos(dbf, preservar_causa=False, tamanho_causa=3):

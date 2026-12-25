@@ -71,7 +71,7 @@ def test_erros_permanentes_que_nao_sao_550_sao_repetidos_e_depois_falham(mensage
 # ---------------------------------------------------------------- idade do SIM
 
 @pytest.mark.parametrize("codigo,grupo", [
-    (b"000", 0), (b"130", 0), (b"230", 0), (b"330", 0), (b"399", 0),       # minutos, horas, dias, meses
+    (b"001", 0), (b"130", 0), (b"229", 0), (b"311", 0),                    # minutos, horas, dias, meses
     (b"400", 0), (b"401", 1), (b"404", 1), (b"405", 2), (b"409", 2), (b"410", 3), (b"479", 16),
     (b"480", 17), (b"499", 17), (b"500", 17), (b"501", 17),              # 80+ e centenários
 ])
@@ -79,7 +79,8 @@ def test_codigo_de_idade_para_grupo(codigo, grupo):
     assert datasus._grupo_bytes(codigo) == grupo
 
 
-@pytest.mark.parametrize("codigo", [b"999", b"900", b"40", b"4000", b"4a0", b"", b"   ", b"-40", b"4.0"])
+@pytest.mark.parametrize("codigo", [b"999", b"900", b"40", b"4000", b"4a0", b"", b"   ", b"-40", b"4.0",
+                                    b"000", b"230", b"330", b"399", b"612"])
 def test_codigo_de_idade_invalido_ou_ignorado_vira_none(codigo):
     assert datasus._grupo_bytes(codigo) is None
 
