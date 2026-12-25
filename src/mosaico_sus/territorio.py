@@ -17,6 +17,9 @@ PERIODOS = {
     "2022-2024": (2022, 2023, 2024),
 }
 LIMITE_INSTAVEL = 100
+# Intervalo de 95% de e0 mais largo que isto (em anos), ou sem intervalo, também
+# marca a linha como instável. É uma convenção do pacote, não um padrão validado.
+LARGURA_INSTAVEL = 5.0
 SIMULACOES = 200
 SEMENTE = 20261124
 # Com menos de 20 simulações o intervalo não é calculado.
@@ -275,6 +278,10 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
                 if ic is not None:
                     linha["e0_ic_inf"] = ic["inferior"]
                     linha["e0_ic_sup"] = ic["superior"]
+                    largura = (None if ic["superior"] is None
+                               else ic["superior"] - ic["inferior"])
+                    if largura is None or largura > LARGURA_INSTAVEL:
+                        linha["instavel"] = True
                 if contagens_causa is not None:
                     sc = intervalo_causa(c_unidade[(unidade, sexo)], d, py, sexo,
                                          simulacoes=simulacoes, semente=SEMENTE,
