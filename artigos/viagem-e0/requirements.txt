@@ -1,0 +1,6 @@
+# Versions used on 2026-12-25 (Python 3.14.3). mosaico-sus is this repository.
+territorio-sus @ https://github.com/vladimirsejas/territorio-sus/archive/refs/heads/main.zip
+numpy==2.4.3
+pandas==2.3.3
+statsmodels==0.15.0
+pyreaddbc==2.0.4  # optional, much faster decompression
