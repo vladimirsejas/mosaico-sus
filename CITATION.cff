@@ -7,5 +7,6 @@ doi: 10.5281/zenodo.24705669
 repository-code: "https://github.com/vladimirsejas/mosaico-sus"
 license: MIT
 authors:
-  - name: "vladimirsejas"
+  - family-names: "Queiroz Sejas"
+    given-names: "Vladimir"
     orcid: "https://orcid.org/0009-0001-6473-1879"
