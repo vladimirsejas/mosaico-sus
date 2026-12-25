@@ -3,14 +3,15 @@
 import csv
 import gzip
 import json
-import os
+import logging
 import tempfile
 import warnings
 from pathlib import Path
 
+from .arquivos import gravar_atomico
 from .datasus import (
     CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, SERVIDOR, baixar, contar_obitos,
-    dbc_para_dbf, ler_cadmun, ler_populacao,
+    ErroSemDados, conferir_dbf, dbc_para_dbf, ler_cadmun, ler_populacao,
 )
 from .cobertura import verificar_cobertura
 from .causas import filtrar_por_causa, tamanho_da_causa, validar_causa
@@ -68,16 +69,58 @@ def _registrar_descarte(resumo, uf, ano, ignorados, fora):
         resumo[campo] += item[campo]
 
 
+_PROGRESSO = logging.getLogger("mosaico_sus.progresso")
+
+
+def _descricao(caminho):
+    """Nome legível de um arquivo do DATASUS, para as mensagens de progresso."""
+    nome = caminho.rsplit("/", 1)[-1]
+    if nome.startswith("DO") and len(nome) == 12:
+        return "óbitos (SIM) %s %s" % (nome[2:4], nome[4:8])
+    if nome.startswith("POPSBR"):
+        return "população 20%s" % nome[6:8]
+    if nome == "CADMUN.DBF":
+        return "cadastro de municípios"
+    return nome
+
+
+def _baixar_e_gravar(caminho, destino):
+    _PROGRESSO.info("Baixando %s...", _descricao(caminho))
+    bruto = baixar(caminho)
+    if bruto is None:
+        raise ErroSemDados("arquivo não encontrado no DATASUS: %s (%s)"
+                           % (caminho, _descricao(caminho)))
+    gravar_atomico(destino, bruto)
+    return bruto
+
+
 def _ler_cache(caminho, cache):
     """Lê arquivo do cache ou baixa e grava fora do repositório."""
     destino = cache / caminho.rsplit("/", 1)[-1]
-    if destino.exists():
+    try:
         return destino.read_bytes()
-    bruto = baixar(caminho)
-    if bruto is None:
-        raise RuntimeError("arquivo não encontrado no DATASUS: " + caminho)
-    destino.write_bytes(bruto)
-    return bruto
+    except (FileNotFoundError, PermissionError):
+        # PermissionError: no Windows, outra execução está apagando ou trocando o arquivo.
+        return _baixar_e_gravar(caminho, destino)
+
+
+def _ler_e_interpretar(caminho, cache, interpretar):
+    """interpretar(bytes do arquivo); se o do cache estiver corrompido, baixa de novo uma vez."""
+    destino = Path(cache) / caminho.rsplit("/", 1)[-1]
+    existia = destino.exists()
+    bruto = _ler_cache(caminho, cache)
+    try:
+        return interpretar(bruto)
+    except Exception:
+        if not existia:
+            raise
+    _PROGRESSO.info("Arquivo do cache corrompido: %s", destino.name)
+    return interpretar(_baixar_e_gravar(caminho, destino))
+
+
+def _cadastro(cache):
+    """Cadastro de municípios (CADMUN) lido do cache ou do DATASUS."""
+    return _ler_e_interpretar(CAMINHO_CADMUN, cache, lambda b: ler_cadmun(conferir_dbf(b)))
 
 
 # Cache agregado: em vez de guardar o arquivo bruto do DATASUS (dezenas de
@@ -93,11 +136,8 @@ def _arquivo_agregado(caminho, cache):
 
 
 def _gravar_agregado(destino, dados):
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    temporario = destino.with_name(destino.name + ".tmp")
-    with gzip.open(temporario, "wt", encoding="utf-8") as arquivo:
-        json.dump(dados, arquivo, separators=(",", ":"))
-    os.replace(temporario, destino)
+    texto = json.dumps(dados, separators=(",", ":"))
+    gravar_atomico(destino, gzip.compress(texto.encode("utf-8")))
 
 
 def _ler_agregado(origem):
@@ -114,20 +154,13 @@ def _ler_agregado(origem):
     return dados
 
 
-def _bruto_temporario(caminho, cache):
-    """Lê o arquivo bruto e diz se ele já estava no cache antes desta leitura."""
-    destino = Path(cache) / caminho.rsplit("/", 1)[-1]
-    existia = destino.exists()
-    return _ler_cache(caminho, cache), destino, existia
-
-
-def _descartar_bruto(destino, existia):
+def _descartar_bruto(caminho, cache, existia):
     """Apaga o bruto baixado agora; arquivos que já estavam no cache ficam."""
     if not existia:
         try:
-            destino.unlink()
-        except FileNotFoundError:
-            pass
+            (Path(cache) / caminho.rsplit("/", 1)[-1]).unlink()
+        except OSError:
+            pass  # outra execução já apagou ou ainda está lendo
 
 
 def _contagens_sim(caminho, cache):
@@ -139,23 +172,26 @@ def _contagens_sim(caminho, cache):
     agregado = _arquivo_agregado(caminho, cache)
     dados = _ler_agregado(agregado)
     if dados is None:
-        bruto, destino, existia = _bruto_temporario(caminho, cache)
-        dbf = dbc_para_dbf(bruto)
-        try:
-            contagens, ignorados = contar_obitos(dbf, preservar_causa=True,
-                                                 tamanho_causa=TAMANHO_CAUSA_AGREGADO)
-            tem_causa = True
-        except ValueError as erro:
-            if "CAUSABAS" not in str(erro):
-                raise
-            simples, ignorados = contar_obitos(dbf)
-            contagens = {chave + ("",): n for chave, n in simples.items()}
-            tem_causa = False
+        existia = (Path(cache) / caminho.rsplit("/", 1)[-1]).exists()
+
+        def interpretar(bruto):
+            dbf = conferir_dbf(dbc_para_dbf(bruto))
+            try:
+                contagens, ignorados = contar_obitos(dbf, preservar_causa=True,
+                                                     tamanho_causa=TAMANHO_CAUSA_AGREGADO)
+                return contagens, ignorados, True
+            except ValueError as erro:
+                if "CAUSABAS" not in str(erro):
+                    raise
+                simples, ignorados = contar_obitos(dbf)
+                return {chave + ("",): n for chave, n in simples.items()}, ignorados, False
+
+        contagens, ignorados, tem_causa = _ler_e_interpretar(caminho, cache, interpretar)
         dados = {"versao": VERSAO_AGREGADO, "tem_causa": tem_causa,
                  "ignorados": ignorados,
                  "contagens": [[m, s, g, c, n] for (m, s, g, c), n in sorted(contagens.items())]}
         _gravar_agregado(agregado, dados)
-        _descartar_bruto(destino, existia)
+        _descartar_bruto(caminho, cache, existia)
     contagens = {(m, s, g, c): n for m, s, g, c, n in dados["contagens"]}
     return contagens, dict(dados["ignorados"]), dados["tem_causa"]
 
@@ -165,12 +201,12 @@ def _populacao_do_ano(caminho, cache):
     agregado = _arquivo_agregado(caminho, cache)
     dados = _ler_agregado(agregado)
     if dados is None:
-        bruto, destino, existia = _bruto_temporario(caminho, cache)
-        populacao = ler_populacao(bruto)
+        existia = (Path(cache) / caminho.rsplit("/", 1)[-1]).exists()
+        populacao = _ler_e_interpretar(caminho, cache, ler_populacao)
         dados = {"versao": VERSAO_AGREGADO,
                  "populacao": [[m, s, grupos] for (m, s), grupos in sorted(populacao.items())]}
         _gravar_agregado(agregado, dados)
-        _descartar_bruto(destino, existia)
+        _descartar_bruto(caminho, cache, existia)
     return {(m, s): list(grupos) for m, s, grupos in dados["populacao"]}
 
 
@@ -245,8 +281,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
         raise ValueError("faixa de anos inválida")
     cache = _pasta_cache(pasta_cache)
 
-    cadastro_dbf = _ler_cache(CAMINHO_CADMUN, cache)
-    cadastro = ler_cadmun(cadastro_dbf)
+    cadastro = _cadastro(cache)
     codigos_uf = {COD_UF[uf] for uf in ufs}
     municipios = {mun for mun, item in cadastro.items() if item.get("uf") in codigos_uf}
 

@@ -15,6 +15,34 @@ CAMINHO_SIM = "/dissemin/publicos/SIM/CID10/DORES/DO%s%d.dbc"
 CAMINHO_CADMUN = "/dissemin/publicos/SIM/CID10/TABELAS/CADMUN.DBF"
 
 
+class ErroDownload(RuntimeError):
+    """Um servidor público não respondeu ou entregou o arquivo incompleto."""
+
+
+class ErroSemDados(RuntimeError):
+    """O arquivo pedido não existe no servidor."""
+
+
+def _tamanho_remoto(ftp, caminho):
+    """Tamanho do arquivo no servidor; None se o servidor não informar."""
+    try:
+        ftp.voidcmd("TYPE I")
+        tamanho = ftp.size(caminho)
+    except ftplib.error_perm:
+        return None
+    return tamanho if isinstance(tamanho, int) else None
+
+
+def conferir_dbf(dbf):
+    """Devolve o DBF; ValueError se faltarem registros anunciados no cabeçalho."""
+    if len(dbf) < 33:
+        raise ValueError("arquivo DBF incompleto")
+    n_reg, tam_cab, tam_reg, _ = ler_dbf(dbf)
+    if len(dbf) < tam_cab + n_reg * tam_reg:
+        raise ValueError("arquivo DBF incompleto: faltam registros")
+    return dbf
+
+
 def baixar(caminho, timeout=300, tentativas=4, espera_base=5):
     """Baixa um arquivo do FTP do DATASUS, repetindo falhas transitórias.
 
@@ -29,7 +57,11 @@ def baixar(caminho, timeout=300, tentativas=4, espera_base=5):
             ftp.login()
             ftp.set_pasv(True)
             buffer = io.BytesIO()
+            esperado = _tamanho_remoto(ftp, caminho)
             ftp.retrbinary("RETR " + caminho, buffer.write)
+            recebido = len(buffer.getvalue())
+            if esperado is not None and recebido != esperado:
+                raise OSError("download incompleto: %d de %d bytes" % (recebido, esperado))
             ftp.quit()
             return buffer.getvalue()
         except Exception as erro:
@@ -49,7 +81,7 @@ def baixar(caminho, timeout=300, tentativas=4, espera_base=5):
             if tentativa < tentativas:
                 time.sleep(espera_base * tentativa
                 )
-    raise RuntimeError(
+    raise ErroDownload(
         "Falha ao baixar %s após %d tentativas: %s"
         % (caminho, tentativas, ultimo_erro)
     ) from ultimo_erro

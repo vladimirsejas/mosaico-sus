@@ -27,7 +27,7 @@ import math
 import warnings
 
 from .causas import filtrar_por_causa, validar_causa
-from .datasus import CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, ler_cadmun
+from .datasus import CAMINHO_POP, CAMINHO_SIM
 from .idades import NG
 from .regioes import avisar_sem_regiao
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO
@@ -168,7 +168,7 @@ def taxa_por_causa(ufs, anos, nivel, causa, sexo=None, pasta_cache=None,
     pesos = list(padrao) if padrao is not None else populacao_padrao(cache)
     if len(pesos) != NG or any(p < 0 for p in pesos) or sum(pesos) <= 0:
         raise ValueError("padrao deve ter %d pesos não negativos" % NG)
-    cadastro = ler_cadmun(exp._ler_cache(CAMINHO_CADMUN, cache))
+    cadastro = exp._cadastro(cache)
     codigos_uf = {exp.COD_UF[uf] for uf in ufs}
     municipios = {m for m, item in cadastro.items() if item.get("uf") in codigos_uf}
     periodos, incompletos = _periodos_disponiveis(lista_anos, True, periodos_incompletos)

@@ -17,10 +17,14 @@ Classes do LISA, como em Soares Filho et al. (2020): 0 não significante,
 
 import csv
 import json
+import logging
 import math
 import random
 import time
 import urllib.request
+
+from .datasus import ErroDownload
+
 
 URL_MALHA = ("https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR"
              "?formato=application/json&intrarregiao=microrregiao&qualidade=minima")
@@ -34,6 +38,7 @@ CLASSES = {0: "nao_significante", 1: "alto-alto", 2: "baixo-baixo",
 def baixar_malha(timeout=300, tentativas=4, espera_base=5):
     """Baixa a malha de microrregiões do Brasil (TopoJSON) da API do IBGE."""
     ultimo_erro = None
+    logging.getLogger("mosaico_sus.progresso").info("Baixando a malha do IBGE...")
     for tentativa in range(1, tentativas + 1):
         try:
             with urllib.request.urlopen(URL_MALHA, timeout=timeout) as resposta:
@@ -42,7 +47,7 @@ def baixar_malha(timeout=300, tentativas=4, espera_base=5):
             ultimo_erro = erro
             if tentativa < tentativas:
                 time.sleep(espera_base * tentativa)
-    raise RuntimeError("Falha ao baixar a malha do IBGE após %d tentativas: %s"
+    raise ErroDownload("Falha ao baixar a malha do IBGE após %d tentativas: %s"
                        % (tentativas, ultimo_erro)) from ultimo_erro
 
 
