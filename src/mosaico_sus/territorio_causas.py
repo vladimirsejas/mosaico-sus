@@ -6,7 +6,7 @@ perdidos; segue as mesmas regras de agregação da tábua de vida.
 
 import warnings
 
-from .datasus import CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, ler_cadmun
+from .datasus import CAMINHO_POP, CAMINHO_SIM
 from .idades import NG
 from .regioes import avisar_sem_regiao
 from .territorio import (
@@ -40,7 +40,7 @@ def somar_por_territorio(ufs, anos, nivel, sexo=None, pasta_cache=None,
     if not lista_anos or any(a < 1996 or a > 2100 for a in lista_anos):
         raise ValueError("faixa de anos inválida (o SIM com CID-10 começa em 1996)")
     cache = exp._pasta_cache(pasta_cache)
-    cadastro = ler_cadmun(exp._ler_cache(CAMINHO_CADMUN, cache))
+    cadastro = exp._cadastro(cache)
     codigos_uf = {exp.COD_UF[uf] for uf in ufs}
     municipios = {m for m, item in cadastro.items() if item.get("uf") in codigos_uf}
     periodos, incompletos = _periodos_disponiveis(lista_anos, True, periodos_incompletos)

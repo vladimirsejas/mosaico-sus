@@ -194,5 +194,7 @@ def relatorio(ufs, anos, nivel, territorio, pasta_cache=None, periodos_incomplet
               "## Como ler",
               "Comparações entre territórios são descritivas e não mostram causa. Muitas causas "
               "mal definidas ou de intenção indeterminada distorcem a comparação por causa. "
+              "Morte evitável é uma classificação de causas que o sistema de saúde poderia "
+              "reduzir; não significa que cada morte teria sido evitada. "
               "Não há correção de sub-registro. “—” significa suprimido ou não calculável."]
     return "\n\n".join(texto) + "\n"

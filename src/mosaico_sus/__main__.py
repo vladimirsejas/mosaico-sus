@@ -60,7 +60,8 @@ def main(argv=None):
                              "referência (soma das UFs pedidas) por idade e grupo de causa (Arriaga)")
     parser.add_argument("--evitaveis", action="store_true",
                         help="Em vez da tábua de vida, grava as mortes evitáveis (lista brasileira, "
-                             "0-4 e 5-74 anos) por grupo, com taxas")
+                             "0-4 e 5-74 anos) por grupo, com taxas; evitável não "
+                             "significa que cada morte teria sido evitada")
     parser.add_argument("--apvp", action="store_true",
                         help="Em vez da tábua de vida, grava os anos potenciais de vida perdidos "
                              "por grupo de causa")

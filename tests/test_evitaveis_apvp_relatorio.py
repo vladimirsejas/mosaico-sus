@@ -63,6 +63,10 @@ def test_mortes_evitaveis_fecham(monkeypatch, tmp_path):
     assert adultos["taxa_evitaveis"] == pytest.approx(
         adultos["evitaveis"] / adultos["pessoas_ano"] * 1e5)
     assert adultos["pessoas_ano"] == 3 * 2 * 2 * 10000 * 14
+    assert adultos["taxa_externas"] == pytest.approx(adultos["externas"] / adultos["pessoas_ano"] * 1e5)
+    assert adultos["taxa_externas"] + adultos["taxa_nao_transmissiveis"] == pytest.approx(
+        adultos["taxa_evitaveis"])
+    assert adultos["taxa_parto"] is None and jovens["taxa_parto"] > 0
 
 
 def test_apvp_fecha_no_total(monkeypatch, tmp_path):
