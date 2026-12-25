@@ -106,7 +106,7 @@ def test_cli_urbanizacao(ambiente, tmp_path):
     assert len(linhas) == 4
 
 
-@pytest.mark.rede
+@pytest.mark.rede("apisidra.ibge.gov.br")
 def test_rio_claro_confere_com_o_sidra():
     """Valores publicados pelo IBGE para Rio Claro (SP), código 3543907."""
     linhas = censo.urbanizacao("SP", "municipio")

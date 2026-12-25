@@ -39,8 +39,15 @@ def _anos(valor):
     if isinstance(valor, str):
         partes = valor.split("-", 1)
         if len(partes) == 2:
-            return tuple(range(int(partes[0]), int(partes[1]) + 1))
-        return (int(valor),)
+            faixa = partes
+        else:
+            faixa = [valor, valor]
+        try:
+            inicio, fim = int(faixa[0]), int(faixa[1])
+        except ValueError:
+            raise ValueError("anos inválidos: %r (escreva um ano, como 2019, ou uma faixa, "
+                             "como 2015-2019)" % valor)
+        return tuple(range(inicio, fim + 1))
     anos = tuple(int(x) for x in valor)
     repetidos = sorted({a for a in anos if anos.count(a) > 1})
     if repetidos:

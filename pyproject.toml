@@ -22,7 +22,8 @@ where = ["src"]
 mosaico_sus = ["dados/*.csv"]
 
 [tool.pytest.ini_options]
-markers = ["rede: teste que depende de acesso à rede"]
+markers = ["rede: teste que depende de acesso à rede (pulado sem acesso)"]
+addopts = "-rs"
 
 [tool.coverage.run]
 source = ["mosaico_sus"]

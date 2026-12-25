@@ -102,4 +102,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    from .erros import executar
+
+    executar(main)

@@ -155,4 +155,6 @@ def _gravar(linhas, args):
 
 
 if __name__ == "__main__":
-    main()
+    from .erros import executar
+
+    executar(main)
