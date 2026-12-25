@@ -1,9 +1,10 @@
-"""Agregação de indicadores por município, microrregião, UF e Brasil."""
+"""Agregação de indicadores por município, microrregião, região de saúde, UF e Brasil."""
 
 import warnings
 from collections import defaultdict
 
 from .idades import NG
+from .regioes import avisar_sem_regiao, regiao_do_municipio
 from .tabua import tabua_de_vida
 from .incerteza import intervalo_causa, intervalo_e0
 
@@ -133,6 +134,9 @@ def _unidade(municipio, cadastro, nivel):
     item = cadastro.get(municipio, {})
     if nivel == "microrregiao":
         return item.get("micro") or None
+    if nivel == "regiao_saude":
+        # Lista própria do pacote; "município ignorado" não está nela (o de DF, 530000, está).
+        return regiao_do_municipio(municipio)
     if nivel == "uf":
         return item.get("uf") or None
     return "BR"
@@ -174,13 +178,19 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
     simulacoes é o número de sorteios de Poisson dos intervalos de 95%
     (padrão SIMULACOES = 200, com semente fixa SEMENTE).
     """
-    if nivel not in ("municipio", "microrregiao", "uf", "brasil"):
+    if nivel not in ("municipio", "microrregiao", "regiao_saude", "uf", "brasil"):
         raise ValueError("nível territorial inválido")
     validar_periodos_incompletos(periodos_incompletos)
     simulacoes = validar_simulacoes(simulacoes)
     mortes, pessoas, anos, anual = _normalizar(contagens, populacao)
     if ambos_sexos:
         mortes, pessoas = _juntar_sexos(mortes), _juntar_sexos(pessoas)
+    if nivel == "regiao_saude":
+        por_municipio = defaultdict(int)
+        for (_ano, municipio, _sexo), valores in mortes.items():
+            por_municipio[municipio] += sum(valores)
+        avisar_sem_regiao(nivel, set(por_municipio) | {chave[1] for chave in pessoas},
+                          por_municipio)
     periodos, incompletos = _periodos_disponiveis(anos, anual, periodos_incompletos)
     if incompletos and periodos_incompletos == "excluir":
         descricao = "; ".join("%s (anos presentes: %s)" % (nome, ", ".join(map(str, usados)))

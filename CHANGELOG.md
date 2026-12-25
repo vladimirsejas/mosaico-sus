@@ -1,5 +1,15 @@
 # Histórico de alterações
 
+## 0.13.0 (Regiões de Saúde)
+
+Os resultados dos níveis que já existiam não mudam. As fórmulas da tábua de vida e da decomposição de Arriaga não mudaram.
+
+- Novo nível `regiao_saude` na biblioteca e na linha de comando (`--nivel regiao_saude`): tábua de vida, taxas, qualidade do registro, urbanização, PIB per capita, estrutura etária e decomposição por causa. A análise espacial continua só por microrregião e recusa outros níveis com erro.
+- Novo módulo `regioes.py` e arquivo de dados `dados/regioes_saude.csv` (5.572 municípios, 439 regiões), copiado do territorio-sus. A lista coincide com a base territorial do DATASUS de junho de 2026 (`06-base_territorial_jun26.zip`); todos os anos são agregados por essa divisão.
+- Aviso quando há dados de municípios fora da lista (como "município ignorado").
+- `procedencia` registra a origem da lista quando o nível é `regiao_saude`.
+- `--decomposicao` com `--nivel brasil` ou `porte` agora recusa na linha de comando com mensagem clara.
+
 ## 0.12.2 (município ignorado)
 
 - Correção de documentação: `decompor_por_causa` utiliza a decomposição padrão de Arriaga por idade e causa (Arriaga, 1989; Preston, Heuveline e Guillot, 2001). A descrição anterior que negava essa correspondência, registrada na versão 0.11.0, foi corrigida na documentação pela issue #15 e pelo commit `37cd68f`; as fórmulas e os resultados do método não foram alterados. A interpretação permanece descritiva, não causal.

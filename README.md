@@ -4,7 +4,7 @@
 
 Biblioteca Python de código aberto para transformar dados públicos do Sistema de Informações sobre Mortalidade (SIM) e estimativas populacionais do IBGE/POPSVS, disponibilizados pelo DATASUS, em indicadores territoriais de expectativa de vida.
 
-O pacote calcula tábuas de vida abreviadas por sexo e por município, microrregião, unidade da Federação e Brasil. Os resultados incluem expectativa de vida ao nascer e em idades selecionadas, probabilidades de morte, intervalos de confiança por simulação de Poisson e supressão de unidades pequenas.
+O pacote calcula tábuas de vida abreviadas por sexo e por município, microrregião, região de saúde, unidade da Federação e Brasil. Os resultados incluem expectativa de vida ao nascer e em idades selecionadas, probabilidades de morte, intervalos de confiança por simulação de Poisson e supressão de unidades pequenas.
 
 ## Instalação
 
@@ -45,13 +45,26 @@ Também é possível executar pela linha de comando:
 python -m mosaico_sus --uf AC --anos 2015-2019 --nivel municipio --saida acre.csv
 ```
 
-Os níveis aceitos são `municipio`, `microrregiao`, `uf` e `brasil`. O sexo `1` representa homens e `2` representa mulheres. Quando omitido, os dois sexos são calculados.
+Os níveis aceitos são `municipio`, `microrregiao`, `regiao_saude`, `uf` e `brasil`. O sexo `1` representa homens e `2` representa mulheres. Quando omitido, os dois sexos são calculados.
+
+### Regiões de Saúde (`nivel="regiao_saude"`)
+
+```bash
+python -m mosaico_sus --uf AC --anos 2022-2024 --nivel regiao_saude --saida acre_regioes.csv
+```
+
+Os óbitos e a população dos municípios de cada Região de Saúde são somados antes da tábua de vida. A coluna `codigo` traz o nome da região, como `Alto Acre - AC`. O nível funciona em `expectativa_de_vida`, `taxa_por_causa`, `qualidade_do_registro`, `urbanizacao`, `pib_per_capita`, `estrutura_etaria`, `decomposicao_territorial` e `agregar`. A análise espacial (`espacial.py`) continua só por microrregião.
+
+A lista (`mosaico_sus/dados/regioes_saude.csv`, 5.572 municípios, 439 regiões) é a mesma do [territorio-sus](https://github.com/vladimirsejas/territorio-sus). Ela coincide, nos nomes e no agrupamento, com a base territorial do DATASUS de **junho de 2026** (`06-base_territorial_jun26.zip`, tabelas `rl_municip_regsaud` e `tb_regsaud`). As regiões mudam com o tempo: **todos os anos pedidos são agregados pelas regiões de junho de 2026**.
+
+Municípios com dados que não estão na lista (como "município ignorado", código terminado em `0000`) geram um `UserWarning`. Esses óbitos ficam fora das regiões e continuam nos totais de UF e Brasil; por isso a soma das regiões pode ser um pouco menor que o total do estado.
 
 ## Dados de origem
 
 - **Óbitos:** Sistema de Informações sobre Mortalidade (SIM), arquivos DBC disponibilizados pelo DATASUS.
 - **População:** arquivos POPSVS do IBGE/Ministério da Saúde, distribuídos pelo DATASUS.
 - **Cadastro territorial:** arquivo CADMUN do DATASUS, usado para relacionar municípios, microrregiões e UFs.
+- **Regiões de Saúde:** lista do pacote, da base territorial do DATASUS (junho de 2026).
 
 O pacote agrega os registros durante a leitura e mantém contagens por município, sexo e grupo etário. Não grava registros individuais de óbito. O cache padrão é criado no diretório temporário do sistema; nenhum arquivo de dados baixado deve ser adicionado ao controle de versão.
 

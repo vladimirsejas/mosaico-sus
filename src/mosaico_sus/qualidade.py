@@ -22,6 +22,7 @@ from collections import defaultdict
 from .causas import CAUSAS, causa_no_intervalo
 from .datasus import CAMINHO_CADMUN, CAMINHO_SIM, ler_cadmun
 from .privacidade import MINIMO_OBITOS
+from .regioes import avisar_sem_regiao
 from .territorio import (
     PERIODOS, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
 )
@@ -97,7 +98,7 @@ def qualidade_do_registro(ufs, anos, nivel, sexo=None, pasta_cache=None,
     desconhecidas = [uf for uf in ufs if uf not in exp.COD_UF]
     if desconhecidas:
         raise ValueError("UF inválida: " + ", ".join(desconhecidas))
-    if nivel not in ("municipio", "microrregiao", "uf", "brasil"):
+    if nivel not in ("municipio", "microrregiao", "regiao_saude", "uf", "brasil"):
         raise ValueError("nível territorial inválido")
     if sexo not in (None, "1", "2", "0"):
         raise ValueError("sexo deve ser None, '1', '2' ou '0' (ambos os sexos somados)")
@@ -120,6 +121,7 @@ def qualidade_do_registro(ufs, anos, nivel, sexo=None, pasta_cache=None,
 
     soma = defaultdict(lambda: dict.fromkeys(CONTAGENS, 0))
     marcas = {}
+    obitos_mun = defaultdict(int)
     for ano in lista_anos:
         periodo = periodo_do_ano.get(ano)
         if periodo is None:
@@ -133,6 +135,7 @@ def qualidade_do_registro(ufs, anos, nivel, sexo=None, pasta_cache=None,
                     continue
                 if sexo in ("1", "2") and sx != sexo:
                     continue
+                obitos_mun[municipio] += n
                 unidade = _unidade(municipio, cadastro, nivel)
                 if unidade is None:
                     continue
@@ -145,6 +148,7 @@ def qualidade_do_registro(ufs, anos, nivel, sexo=None, pasta_cache=None,
                     if sim:
                         destino[nome] += n
 
+    avisar_sem_regiao(nivel, obitos_mun, obitos_mun)
     linhas = []
     for (unidade, periodo, sx), contagem in sorted(soma.items()):
         anos_periodo = periodos[periodo]

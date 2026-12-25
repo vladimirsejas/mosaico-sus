@@ -9,14 +9,18 @@ tags:
   - demographic methods
   - open-source software
 authors:
-  - name: "A PREENCHER"
-    affiliation: "A PREENCHER"
+  - name: "Vladimir Queiroz Sejas"
+    orcid: 0009-0001-6473-1879
+    affiliation: 1
+affiliations:
+  - name: "Fatec Rio Claro Prof. Álvares Gracioli"
+    index: 1
 date: 2026-11-30
 ---
 
 # Summary
 
-Mosaico SUS is an open-source Python library that transforms public mortality and population data distributed by Brazil's Department of Informatics of the Unified Health System (DATASUS) into territorial life expectancy indicators. It reads mortality records from the Mortality Information System (SIM), population estimates from the IBGE/POPSVS files, and municipal geography metadata. The library calculates abridged life tables by sex for municipalities, microregions, states, and Brazil; reports life expectancy at birth and selected ages, age-specific mortality probabilities, and Poisson simulation-based confidence intervals; and suppresses indicators for small or unstable territorial units. The runtime package uses only the Python standard library and supports Python 3.9 or later.
+Mosaico SUS is an open-source Python library that transforms public mortality and population data distributed by Brazil's Department of Informatics of the Unified Health System (DATASUS) into territorial life expectancy indicators. It reads mortality records from the Mortality Information System (SIM), population estimates from the IBGE/POPSVS files, and municipal geography metadata. The library calculates abridged life tables by sex for municipalities, microregions, health regions, states, and Brazil; reports life expectancy at birth and selected ages, age-specific mortality probabilities, and Poisson simulation-based confidence intervals; and suppresses indicators for small or unstable territorial units. The runtime package uses only the Python standard library and supports Python 3.9 or later.
 
 # Statement of need
 
@@ -28,7 +32,7 @@ The indicators are ecological summaries. They describe populations in geographic
 
 # Software design
 
-The package separates the workflow into small modules. The age-group definitions and abridged life-table calculations are isolated from uncertainty estimation. DBC decompression and DBF parsing are implemented with the Python standard library. DATASUS readers convert source files into aggregated counts by municipality, sex, and age group; individual death records are not retained by the aggregation interface. The territorial module sums deaths and person-years over defined periods and maps municipal records to microregions, states, and Brazil. A privacy module suppresses indicators when configurable death-count or population thresholds are not met.
+The package separates the workflow into small modules. The age-group definitions and abridged life-table calculations are isolated from uncertainty estimation. DBC decompression and DBF parsing are implemented with the Python standard library. DATASUS readers convert source files into aggregated counts by municipality, sex, and age group; individual death records are not retained by the aggregation interface. The territorial module sums deaths and person-years over defined periods and maps municipal records to microregions, health regions, states, and Brazil. A privacy module suppresses indicators when configurable death-count or population thresholds are not met.
 
 The life-table formulas and age-group constants were ported from the EXPVIDA project (Sejas, 2026), which is the methodological source for this package. The port is tested against a literal reference implementation using synthetic inputs. The software also provides the discrete Arriaga (1984) decomposition of life-expectancy differences into age-specific direct and indirect-plus-interaction contributions, and a command-line interface for exporting results as CSV.
 

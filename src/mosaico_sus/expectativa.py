@@ -15,6 +15,7 @@ from .datasus import (
 from .cobertura import verificar_cobertura
 from .causas import filtrar_por_causa, tamanho_da_causa, validar_causa
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO, suprimir
+from .regioes import NIVEL as NIVEL_REGIAO, ORIGEM as ORIGEM_REGIOES
 from .territorio import (
     SEMENTE, SIMULACOES, agregar, periodos_incompletos_dos_anos,
     validar_periodos_incompletos, validar_simulacoes,
@@ -185,6 +186,11 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
                         retornar_metadados=False):
     """Baixa dados públicos e devolve indicadores agregados em linhas CSV.
 
+    nivel: "municipio", "microrregiao", "regiao_saude", "uf" ou "brasil".
+    Com "regiao_saude", óbitos e população dos municípios de cada Região de
+    Saúde são somados antes da tábua de vida, e a coluna codigo traz o nome
+    da região (ver regioes.py).
+
     ufs aceita uma sigla ou uma sequência de siglas. anos aceita uma faixa
     como "2015-2019" ou uma sequência de anos. O cache padrão fica no
     diretório temporário do sistema, nunca dentro do repositório. Do SIM e
@@ -337,7 +343,7 @@ def procedencia(ufs, anos, nivel, sexo=None, causa=None, periodos_incompletos="e
         ufs = [ufs]
     validar_periodos_incompletos(periodos_incompletos)
     simulacoes = validar_simulacoes(simulacoes)
-    return {
+    descricao = {
         "fontes": {
             "SIM": {"servidor": SERVIDOR, "caminho": CAMINHO_SIM,
                     "campos": ["SEXO", "IDADE", "CODMUNRES"] + (["CAUSABAS"] if causa else [])},
@@ -365,3 +371,6 @@ def procedencia(ufs, anos, nivel, sexo=None, causa=None, periodos_incompletos="e
         "simulacoes": simulacoes,
         "semente": SEMENTE,
     }
+    if nivel == NIVEL_REGIAO:
+        descricao["fontes"]["REGIOES_DE_SAUDE"] = dict(ORIGEM_REGIOES)
+    return descricao

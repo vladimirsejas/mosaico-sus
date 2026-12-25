@@ -246,7 +246,8 @@ def analisar_csv(entrada, campo, saida, pasta_cache=None, contiguidade="rainha",
     if not linhas or campo not in linhas[0]:
         raise ValueError("o CSV não tem a coluna " + str(campo))
     if any(l.get("nivel") not in (None, "microrregiao") for l in linhas):
-        raise ValueError("o CSV precisa ser do nível microrregiao")
+        raise ValueError("o CSV precisa ser do nível microrregiao (a análise espacial usa a "
+                         "malha de microrregiões do IBGE; regiao_saude não é aceito)")
     vizinhos = vizinhos_microrregioes(pasta_cache, contiguidade)
     grupos = {}
     for l in linhas:

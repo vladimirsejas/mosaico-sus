@@ -16,6 +16,7 @@ import time
 import urllib.request
 
 from .datasus import CAMINHO_CADMUN, ler_cadmun
+from .regioes import avisar_sem_regiao
 
 SIDRA = "https://apisidra.ibge.gov.br/values"
 CONSULTAS = {
@@ -106,7 +107,7 @@ def urbanizacao(ufs, nivel, anos_censo=ANOS_CENSO, pasta_cache=None):
     desconhecidas = [uf for uf in ufs if uf not in exp.COD_UF]
     if desconhecidas:
         raise ValueError("UF inválida: " + ", ".join(desconhecidas))
-    if nivel not in ("municipio", "microrregiao", "uf", "brasil"):
+    if nivel not in ("municipio", "microrregiao", "regiao_saude", "uf", "brasil"):
         raise ValueError("nível territorial inválido")
     anos_censo = tuple(int(a) for a in anos_censo)
     invalidos = [a for a in anos_censo if a not in CONSULTAS]
@@ -120,6 +121,7 @@ def urbanizacao(ufs, nivel, anos_censo=ANOS_CENSO, pasta_cache=None):
     linhas = []
     for ano in anos_censo:
         soma = {}
+        avisar_sem_regiao(nivel, set(_populacao_censo(ano, cache)) & municipios)
         for municipio, valores in _populacao_censo(ano, cache).items():
             if municipio not in municipios or "total" not in valores:
                 continue

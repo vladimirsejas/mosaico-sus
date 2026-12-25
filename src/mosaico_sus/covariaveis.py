@@ -11,6 +11,7 @@ import warnings
 
 from .censo import _chave, baixar_sidra
 from .datasus import CAMINHO_CADMUN, CAMINHO_POP, ler_cadmun
+from .regioes import avisar_sem_regiao
 from .territorio import (
     PERIODOS, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
 )
@@ -59,7 +60,7 @@ def _preparar(ufs, anos, nivel, pasta_cache, periodos_incompletos, primeiro_ano=
     desconhecidas = [uf for uf in ufs if uf not in exp.COD_UF]
     if desconhecidas:
         raise ValueError("UF inválida: " + ", ".join(desconhecidas))
-    if nivel not in ("municipio", "microrregiao", "uf", "brasil"):
+    if nivel not in ("municipio", "microrregiao", "regiao_saude", "uf", "brasil"):
         raise ValueError("nível territorial inválido")
     validar_periodos_incompletos(periodos_incompletos)
     lista_anos = exp._anos(anos)
@@ -105,6 +106,7 @@ def pib_per_capita(ufs, anos, nivel, pasta_cache=None, periodos_incompletos="exc
             pessoas = {}
             for (municipio, _sexo), grupos in populacao.items():
                 pessoas[municipio] = pessoas.get(municipio, 0.0) + sum(grupos)
+            avisar_sem_regiao(nivel, municipios & set(pessoas))
             for municipio, valor in pib.items():
                 if municipio not in pessoas:
                     continue
@@ -147,6 +149,7 @@ def estrutura_etaria(ufs, anos, nivel, pasta_cache=None, periodos_incompletos="e
         soma = {}
         for ano in anos_periodo:
             populacao = exp._populacao_do_ano(CAMINHO_POP % (ano % 100), cache)
+            avisar_sem_regiao(nivel, {m for m, _ in populacao if m in municipios})
             for (municipio, sexo), grupos in populacao.items():
                 if municipio not in municipios:
                     continue
