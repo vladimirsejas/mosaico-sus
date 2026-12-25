@@ -40,6 +40,8 @@ The life-table formulas and age-group constants were ported from the EXPVIDA pro
 
 The high-level interface accepts one or more state abbreviations, a year range, a territorial aggregation level, and an optional sex filter. It downloads SIM and POPSVS files from the public DATASUS FTP service, parses the files in memory or in a user-selected cache directory, aggregates observations, calculates life-table indicators and confidence intervals, applies small-area suppression, and returns rows suitable for CSV export. A predefined period is reported only when every one of its years is present; partial periods are computed only on explicit request and are flagged in the output. Optional metadata report how many death records were discarded and why.
 
+The library also counts deaths from avoidable causes according to the Brazilian list for ages 0-4 and 5-74 years [@malta2011], estimates years of potential life lost by cause group, and writes a plain-text report for one territory that compares these measures and life expectancy with its state.
+
 The test suite uses small DBF files assembled in memory and does not require network access. An external validation test for Acre in 2015–2019 is marked separately because it requires access to DATASUS and the published EXPVIDA reference result. GitHub Actions runs the offline tests on Python 3.9 and 3.12.
 
 # Comparison with related tools
