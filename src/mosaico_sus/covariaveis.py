@@ -13,7 +13,7 @@ from .censo import _chave, baixar_sidra
 from .datasus import CAMINHO_CADMUN, CAMINHO_POP, ler_cadmun
 from .regioes import avisar_sem_regiao
 from .territorio import (
-    PERIODOS, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
+    PERIODOS, _identificacao, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
 )
 
 CONSULTA_PIB = "/t/5938/n6/all/v/37/p/%d"
@@ -79,8 +79,8 @@ def _preparar(ufs, anos, nivel, pasta_cache, periodos_incompletos, primeiro_ano=
     return exp, cache, cadastro, municipios, periodos
 
 
-def _base(nivel, unidade, periodo, anos_periodo):
-    return {"nivel": nivel, "codigo": unidade, "periodo": periodo,
+def _base(nivel, unidade, cadastro, periodo, anos_periodo):
+    return {**_identificacao(nivel, unidade, cadastro), "periodo": periodo,
             "anos_periodo": ",".join(str(a) for a in anos_periodo),
             "periodo_completo": len(anos_periodo) == len(PERIODOS[periodo])}
 
@@ -122,7 +122,7 @@ def pib_per_capita(ufs, anos, nivel, pasta_cache=None, periodos_incompletos="exc
                 destino[1] += pessoas[municipio]
         referencia = br[0] * 1000.0 / br[1] if br[1] else None
         for unidade, (valor, pessoas) in sorted(soma.items()):
-            linha = _base(nivel, unidade, periodo, anos_periodo)
+            linha = _base(nivel, unidade, cadastro, periodo, anos_periodo)
             per_capita = valor * 1000.0 / pessoas if pessoas else None
             linha.update({
                 "pib_mil_reais": valor, "pessoas_ano": pessoas,
@@ -163,7 +163,7 @@ def estrutura_etaria(ufs, anos, nivel, pasta_cache=None, periodos_incompletos="e
                 if sexo == "1":
                     destino[2] += jovens
         for unidade, (total, jovens, homens) in sorted(soma.items()):
-            linha = _base(nivel, unidade, periodo, anos_periodo)
+            linha = _base(nivel, unidade, cadastro, periodo, anos_periodo)
             linha.update({
                 "pessoas_ano": total, "pessoas_ano_15_29": jovens,
                 "pessoas_ano_homens_15_29": homens,

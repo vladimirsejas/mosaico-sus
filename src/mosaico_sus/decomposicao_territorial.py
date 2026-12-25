@@ -24,7 +24,7 @@ from .privacidade import MINIMO_OBITOS
 from .regioes import avisar_sem_regiao
 from .tabua import tabua_de_vida
 from .territorio import (
-    PERIODOS, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
+    PERIODOS, _identificacao, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
 )
 
 GRUPOS = ("covid", "infecciosas", "neoplasias", "circulatorias", "respiratorias",
@@ -169,7 +169,7 @@ def decomposicao_territorial(ufs, anos, nivel, sexo="0", pasta_cache=None,
         taxas_a = {g: [referencia["grp"][g][i] / referencia["pop"][i] for i in range(NG)] for g in GRUPOS}
         totais_a = [referencia["obt"][i] / referencia["pop"][i] for i in range(NG)]
         for unidade, dados in sorted(por_unidade.items()):
-            linha = {"nivel": nivel, "codigo": unidade, "periodo": periodo, "sexo": sexo,
+            linha = {**_identificacao(nivel, unidade, cadastro), "periodo": periodo, "sexo": sexo,
                      "anos_periodo": ",".join(str(a) for a in anos_periodo),
                      "periodo_completo": len(anos_periodo) == len(PERIODOS[periodo]),
                      "obitos": sum(dados["obt"]), "pessoas_ano": sum(dados["pop"]),

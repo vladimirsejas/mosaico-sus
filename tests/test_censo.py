@@ -102,7 +102,7 @@ def test_cli_urbanizacao(ambiente, tmp_path):
     main(["--uf", "AC", "--nivel", "uf", "--urbanizacao", "--cache", str(tmp_path),
           "--saida", str(saida)])
     linhas = saida.read_text(encoding="utf-8").splitlines()
-    assert linhas[0].startswith("nivel;codigo;ano_censo;municipios;populacao")
+    assert linhas[0].startswith("nivel;codigo;nome;ano_censo;municipios;populacao")
     assert len(linhas) == 4
 
 

@@ -99,7 +99,7 @@ def urbanizacao(ufs, nivel, anos_censo=ANOS_CENSO, pasta_cache=None):
     entram nele; a agregação usa o cadastro de municípios atual do SIM.
     """
     from . import expectativa as exp
-    from .territorio import _unidade
+    from .territorio import _identificacao, _unidade
 
     if isinstance(ufs, str):
         ufs = [ufs]
@@ -134,7 +134,7 @@ def urbanizacao(ufs, nivel, anos_censo=ANOS_CENSO, pasta_cache=None):
             destino["n"] += 1
         for unidade, v in sorted(soma.items()):
             linhas.append({
-                "nivel": nivel, "codigo": unidade, "ano_censo": ano,
+                **_identificacao(nivel, unidade, cadastro), "ano_censo": ano,
                 "municipios": v["n"], "populacao": v["total"],
                 "populacao_urbana": v["urbana"], "populacao_rural": v["rural"],
                 "prop_urbana": v["urbana"] / v["total"] if v["total"] else None,

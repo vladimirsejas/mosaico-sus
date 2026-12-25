@@ -4,7 +4,7 @@ import argparse
 import csv
 
 from .exportacao import exportar_json
-from .expectativa import expectativa_de_vida
+from .expectativa import COD_UF, expectativa_de_vida
 from .censo import urbanizacao
 from .covariaveis import estrutura_etaria, pib_per_capita
 from .decomposicao_territorial import decomposicao_territorial
@@ -14,7 +14,7 @@ from .taxas import taxa_por_causa
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Calcula indicadores territoriais de expectativa de vida.")
-    parser.add_argument("--uf", nargs="+", required=True, help="Sigla ou siglas de UF")
+    parser.add_argument("--uf", nargs="+", required=True, help="Sigla ou siglas de UF; BR pede as 27")
     parser.add_argument("--anos", default=None, help="Faixa, por exemplo 2015-2019")
     parser.add_argument("--ano-inicial", type=int, default=None, help="Alternativa a --anos: primeiro ano")
     parser.add_argument("--ano-final", type=int, default=None, help="Alternativa a --anos: último ano")
@@ -56,6 +56,10 @@ def main(argv=None):
                         help="Em vez da tábua de vida, decompõe e0 de cada território menos e0 da "
                              "referência (soma das UFs pedidas) por idade e grupo de causa (Arriaga)")
     args = parser.parse_args(argv)
+    if any(uf.upper() == "BR" for uf in args.uf):
+        if len(args.uf) > 1:
+            parser.error("--uf BR já inclui todas as UFs; não junte outras siglas")
+        args.uf = list(COD_UF)
     if args.decomposicao and args.nivel in ("brasil", "porte"):
         parser.error("--decomposicao só aceita --nivel municipio, microrregiao, regiao_saude ou uf")
     if args.urbanizacao:

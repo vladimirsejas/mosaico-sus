@@ -24,7 +24,7 @@ from .datasus import CAMINHO_CADMUN, CAMINHO_SIM, ler_cadmun
 from .privacidade import MINIMO_OBITOS
 from .regioes import avisar_sem_regiao
 from .territorio import (
-    PERIODOS, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
+    PERIODOS, _identificacao, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
 )
 
 MAL_DEFINIDAS = ("R00", "R99")
@@ -152,7 +152,7 @@ def qualidade_do_registro(ufs, anos, nivel, sexo=None, pasta_cache=None,
     linhas = []
     for (unidade, periodo, sx), contagem in sorted(soma.items()):
         anos_periodo = periodos[periodo]
-        base = {"nivel": nivel, "codigo": unidade, "periodo": periodo, "sexo": sx,
+        base = {**_identificacao(nivel, unidade, cadastro), "periodo": periodo, "sexo": sx,
                 "anos_periodo": ",".join(str(a) for a in anos_periodo),
                 "periodo_completo": len(anos_periodo) == len(PERIODOS[periodo])}
         base.update(contagem)
