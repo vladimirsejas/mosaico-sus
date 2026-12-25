@@ -2,10 +2,15 @@
 
 import csv
 import gzip
+import hashlib
 import json
 import logging
 import tempfile
 import warnings
+import zlib
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import date
 from pathlib import Path
 
 from .arquivos import gravar_atomico
@@ -91,6 +96,63 @@ def _descricao(caminho):
     return nome
 
 
+# Arquivos já atualizados nesta execução; None quando não se pediu atualização.
+_ATUALIZADOS = ContextVar("mosaico_sus_atualizados", default=None)
+
+
+@contextmanager
+def atualizando(ligado=True):
+    """Dentro deste bloco, cada arquivo do cache é baixado de novo (uma vez).
+
+    Vale para todas as funções do pacote que usam o cache. Se o download
+    falhar, há erro: a cópia antiga não é usada no lugar.
+    """
+    atual = _ATUALIZADOS.get()
+    token = _ATUALIZADOS.set(set() if ligado and atual is None else atual)
+    try:
+        yield
+    finally:
+        _ATUALIZADOS.reset(token)
+
+
+def _ligar_atualizacao():
+    """Para a linha de comando, dentro de um bloco atualizando(False)."""
+    if _ATUALIZADOS.get() is None:
+        _ATUALIZADOS.set(set())
+
+
+def _pedir_atualizacao(destino):
+    feitos = _ATUALIZADOS.get()
+    return feitos is not None and str(destino) not in feitos
+
+
+def _marcar_atualizado(destino):
+    feitos = _ATUALIZADOS.get()
+    if feitos is not None:
+        feitos.add(str(destino))
+
+
+def _resumo(bruto):
+    return {"tamanho": len(bruto), "sha256": hashlib.sha256(bruto).hexdigest()}
+
+
+def _registro_de(destino):
+    """Arquivo que guarda tamanho, SHA-256 e data de um download."""
+    return destino.with_name(destino.name + ".sha256")
+
+
+def _confere_registro(destino, bruto):
+    """False se o arquivo não é o que foi baixado. Sem registro, não há o que conferir."""
+    try:
+        registro = json.loads(_registro_de(destino).read_text(encoding="utf-8"))
+        esperado = {"tamanho": registro["tamanho"], "sha256": registro["sha256"]}
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return esperado == _resumo(bruto)
+
+
 def _baixar_e_gravar(caminho, destino):
     _PROGRESSO.info("Baixando %s...", _descricao(caminho))
     bruto = baixar(caminho)
@@ -98,17 +160,26 @@ def _baixar_e_gravar(caminho, destino):
         raise ErroSemDados("arquivo não encontrado no DATASUS: %s (%s)"
                            % (caminho, _descricao(caminho)))
     gravar_atomico(destino, bruto)
+    registro = dict(_resumo(bruto), baixado_em=date.today().isoformat(), origem=caminho)
+    gravar_atomico(_registro_de(destino), json.dumps(registro).encode("utf-8"))
+    _marcar_atualizado(destino)
     return bruto
 
 
 def _ler_cache(caminho, cache):
     """Lê arquivo do cache ou baixa e grava fora do repositório."""
     destino = cache / caminho.rsplit("/", 1)[-1]
+    if _pedir_atualizacao(destino):
+        return _baixar_e_gravar(caminho, destino)
     try:
-        return destino.read_bytes()
+        bruto = destino.read_bytes()
     except (FileNotFoundError, PermissionError):
         # PermissionError: no Windows, outra execução está apagando ou trocando o arquivo.
         return _baixar_e_gravar(caminho, destino)
+    if not _confere_registro(destino, bruto):
+        _PROGRESSO.info("Arquivo do cache alterado ou incompleto: %s", destino.name)
+        return _baixar_e_gravar(caminho, destino)
+    return bruto
 
 
 def _ler_e_interpretar(caminho, cache, interpretar):
@@ -134,7 +205,8 @@ def _cadastro(cache):
 # megabytes por UF e ano), guarda só as contagens já somadas, comprimidas.
 # Os resultados são idênticos aos calculados a partir do arquivo bruto.
 # 2: códigos de idade inválidos deixaram de contar como menores de 1 ano.
-VERSAO_AGREGADO = 2
+# 3: o agregado leva o SHA-256 do próprio conteúdo e do arquivo de origem.
+VERSAO_AGREGADO = 3
 TAMANHO_CAUSA_AGREGADO = 4
 
 
@@ -143,32 +215,56 @@ def _arquivo_agregado(caminho, cache):
     return Path(cache) / "agregado" / ("%s.v%d.json.gz" % (nome, VERSAO_AGREGADO))
 
 
+def _assinatura(dados):
+    texto = json.dumps({k: v for k, v in dados.items() if k != "sha256"},
+                       sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
 def _gravar_agregado(destino, dados):
+    dados = dict(dados, gravado_em=date.today().isoformat())
+    dados["sha256"] = _assinatura(json.loads(json.dumps(dados)))
     texto = json.dumps(dados, separators=(",", ":"))
     gravar_atomico(destino, gzip.compress(texto.encode("utf-8")))
+    _marcar_atualizado(destino)
 
 
 def _ler_agregado(origem):
-    """Lê um arquivo agregado; devolve None se ele faltar ou estiver corrompido."""
-    if not origem.exists():
+    """Lê um arquivo agregado; None se faltar, não conferir ou se for para atualizar."""
+    if _pedir_atualizacao(origem) or not origem.exists():
         return None
     try:
         with gzip.open(origem, "rt", encoding="utf-8") as arquivo:
             dados = json.load(arquivo)
-    except (OSError, EOFError, ValueError):
+    except (OSError, EOFError, ValueError, zlib.error):
         return None
     if not isinstance(dados, dict) or dados.get("versao") != VERSAO_AGREGADO:
         return None
-    return dados
+    if dados.get("sha256") != _assinatura(dados):
+        _PROGRESSO.info("Arquivo do cache alterado: %s", origem.name)
+        return None
+    return {k: v for k, v in dados.items() if k not in ("sha256", "gravado_em")}
+
+
+def _origem_confere(dados, caminho, cache):
+    """False se há no cache um bruto diferente daquele que gerou o agregado."""
+    try:
+        bruto = (Path(cache) / caminho.rsplit("/", 1)[-1]).read_bytes()
+    except OSError:
+        return True  # o bruto foi apagado depois de lido, que é o normal
+    return dados.get("origem") == _resumo(bruto)
+
 
 
 def _descartar_bruto(caminho, cache, existia):
     """Apaga o bruto baixado agora; arquivos que já estavam no cache ficam."""
     if not existia:
-        try:
-            (Path(cache) / caminho.rsplit("/", 1)[-1]).unlink()
-        except OSError:
-            pass  # outra execução já apagou ou ainda está lendo
+        destino = Path(cache) / caminho.rsplit("/", 1)[-1]
+        for arquivo in (destino, _registro_de(destino)):
+            try:
+                arquivo.unlink()
+            except OSError:
+                pass  # outra execução já apagou ou ainda está lendo
 
 
 def _contagens_sim(caminho, cache):
@@ -179,10 +275,13 @@ def _contagens_sim(caminho, cache):
     """
     agregado = _arquivo_agregado(caminho, cache)
     dados = _ler_agregado(agregado)
-    if dados is None:
+    if dados is None or not _origem_confere(dados, caminho, cache):
         existia = (Path(cache) / caminho.rsplit("/", 1)[-1]).exists()
 
+        origem = {}
+
         def interpretar(bruto):
+            origem.update(_resumo(bruto))
             dbf = conferir_dbf(dbc_para_dbf(bruto))
             try:
                 contagens, ignorados = contar_obitos(dbf, preservar_causa=True,
@@ -196,7 +295,7 @@ def _contagens_sim(caminho, cache):
 
         contagens, ignorados, tem_causa = _ler_e_interpretar(caminho, cache, interpretar)
         dados = {"versao": VERSAO_AGREGADO, "tem_causa": tem_causa,
-                 "ignorados": ignorados,
+                 "origem": origem, "ignorados": ignorados,
                  "contagens": [[m, s, g, c, n] for (m, s, g, c), n in sorted(contagens.items())]}
         _gravar_agregado(agregado, dados)
         _descartar_bruto(caminho, cache, existia)
@@ -208,10 +307,16 @@ def _populacao_do_ano(caminho, cache):
     """População do POPSVS por (município, sexo), lida do cache agregado."""
     agregado = _arquivo_agregado(caminho, cache)
     dados = _ler_agregado(agregado)
-    if dados is None:
+    if dados is None or not _origem_confere(dados, caminho, cache):
         existia = (Path(cache) / caminho.rsplit("/", 1)[-1]).exists()
-        populacao = _ler_e_interpretar(caminho, cache, ler_populacao)
-        dados = {"versao": VERSAO_AGREGADO,
+        origem = {}
+
+        def interpretar_populacao(bruto):
+            origem.update(_resumo(bruto))
+            return ler_populacao(bruto)
+
+        populacao = _ler_e_interpretar(caminho, cache, interpretar_populacao)
+        dados = {"versao": VERSAO_AGREGADO, "origem": origem,
                  "populacao": [[m, s, grupos] for (m, s), grupos in sorted(populacao.items())]}
         _gravar_agregado(agregado, dados)
         _descartar_bruto(caminho, cache, existia)
@@ -227,7 +332,7 @@ def _pasta_cache(pasta_cache):
 
 def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None,
                         periodos_incompletos="excluir", simulacoes=SIMULACOES,
-                        retornar_metadados=False, reducao=None):
+                        retornar_metadados=False, reducao=None, atualizar=False):
     """Baixa dados públicos e devolve indicadores agregados em linhas CSV.
 
     nivel: "municipio", "microrregiao", "regiao_saude", "uf" ou "brasil".
@@ -253,6 +358,9 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     reducao (0 a 1, exige causa) calcula um cenário com essa fração dos
     óbitos da causa a menos, nas colunas e0_cenario e ganho_e0_cenario. É um
     cenário matemático, não uma previsão.
+
+    atualizar=True baixa de novo os arquivos usados em vez de confiar no
+    cache (para outras funções, use o bloco "with atualizando():").
 
     sexo="0" soma os dois sexos e devolve uma linha por território com
     sexo "0" (ambos); None continua devolvendo uma linha por sexo.
@@ -297,6 +405,11 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     if not lista_anos or any(a < 1979 or a > 2100 for a in lista_anos):
         raise ValueError("faixa de anos inválida")
     cache = _pasta_cache(pasta_cache)
+    if atualizar:
+        with atualizando():
+            return expectativa_de_vida(
+                ufs, lista_anos, nivel, sexo, cache, causa, periodos_incompletos, simulacoes,
+                retornar_metadados, reducao)
 
     cadastro = _cadastro(cache)
     codigos_uf = {COD_UF[uf] for uf in ufs}

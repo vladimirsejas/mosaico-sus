@@ -290,9 +290,15 @@ def main(argv=None):
     parser.add_argument("--cache", default=None, help="Pasta de cache (malha do IBGE)")
     parser.add_argument("--contiguidade", choices=("rainha", "torre"), default="rainha")
     parser.add_argument("--permutacoes", type=int, default=PERMUTACOES)
+    parser.add_argument("--atualizar", action="store_true",
+                        help="Baixa a malha de novo, em vez de usar a do cache")
     args = parser.parse_args(argv)
-    for g in analisar_csv(args.entrada, args.campo, args.saida, args.cache,
-                          args.contiguidade, args.permutacoes):
+    from .expectativa import atualizando
+
+    with atualizando(args.atualizar):
+        globais = analisar_csv(args.entrada, args.campo, args.saida, args.cache,
+                               args.contiguidade, args.permutacoes)
+    for g in globais:
         print("periodo %s sexo %s causa %s: I de Moran = %.4f (p = %.4f, n = %d)"
               % (g["periodo"], g["sexo"], g["causa"] or "-", g["I"], g["p_permutacao"], g["n"]))
     print("Arquivo gravado: " + args.saida)

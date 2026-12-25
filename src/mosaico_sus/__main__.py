@@ -4,7 +4,7 @@ import argparse
 import csv
 
 from .exportacao import exportar_json
-from .expectativa import COD_UF, expectativa_de_vida
+from .expectativa import _ligar_atualizacao, atualizando, COD_UF, expectativa_de_vida
 from .apvp import LIMITE_PADRAO, anos_potenciais_perdidos
 from .censo import urbanizacao
 from .covariaveis import estrutura_etaria, pib_per_capita
@@ -19,6 +19,11 @@ from .tendencias import tendencias
 
 
 def main(argv=None):
+    with atualizando(False):
+        _main(argv)
+
+
+def _main(argv):
     parser = argparse.ArgumentParser(description="Calcula indicadores territoriais de expectativa de vida.")
     parser.add_argument("--uf", nargs="+", required=True, help="Sigla ou siglas de UF; BR pede as 27")
     parser.add_argument("--anos", default=None, help="Faixa, por exemplo 2015-2019")
@@ -90,7 +95,11 @@ def main(argv=None):
     parser.add_argument("--reducao", type=float, default=None,
                         help="Com --causa, cenário com essa porcentagem (0 a 100) de óbitos da "
                              "causa a menos; é um cálculo de cenário, não uma previsão")
+    parser.add_argument("--atualizar", action="store_true",
+                        help="Baixa de novo os dados usados, em vez de usar o que está no cache")
     args = parser.parse_args(argv)
+    if args.atualizar:
+        _ligar_atualizacao()
     if any(uf.upper() == "BR" for uf in args.uf):
         if len(args.uf) > 1:
             parser.error("--uf BR já inclui todas as UFs; não junte outras siglas")
