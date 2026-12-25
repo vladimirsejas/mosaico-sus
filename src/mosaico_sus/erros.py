@@ -12,7 +12,7 @@ import warnings
 
 from .datasus import ErroDownload, ErroSemDados
 
-OPCOES_DE_SAIDA = ("--saida", "--json", "--metadados")
+OPCOES_DE_SAIDA = ("--saida", "--json", "--metadados", "--serie")
 
 
 def conferir_saidas(argv):
