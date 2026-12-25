@@ -162,4 +162,9 @@ def ler_cadmun(dbf):
         municipio = campo("MUNCOD")[:6]
         if municipio.isdigit():
             cadastro[municipio] = {"micro": campo("MICROCOD"), "uf": campo("UFCOD")}
+            if "MUNNOME" in pos:
+                # MUNNOME usa a página de código 850 (acentos); os demais campos são ASCII.
+                nome = registro[pos["MUNNOME"][0]:pos["MUNNOME"][1]].decode("cp850").strip()
+                if nome:
+                    cadastro[municipio]["nome"] = nome
     return cadastro

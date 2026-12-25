@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.14.0 (nomes e Brasil inteiro)
+
+Nenhum número muda.
+
+- Os resultados por município e por UF ganharam a coluna `nome` (nome do município, do CADMUN, ou sigla da UF), logo depois de `codigo` (quem lê o CSV pela posição das colunas precisa ajustar; pelo nome da coluna, nada muda).
+- Na linha de comando, `--uf BR` pede as 27 UFs.
+
 ## 0.13.0 (Regiões de Saúde)
 
 Os resultados dos níveis que já existiam não mudam. As fórmulas da tábua de vida e da decomposição de Arriaga não mudaram.

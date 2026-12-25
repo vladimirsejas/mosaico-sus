@@ -32,7 +32,7 @@ from .idades import NG
 from .regioes import avisar_sem_regiao
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO
 from .territorio import (
-    PERIODOS, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
+    PERIODOS, _identificacao, _periodos_disponiveis, _unidade, validar_periodos_incompletos,
     _municipio_ignorado,
 )
 
@@ -225,7 +225,7 @@ def taxa_por_causa(ufs, anos, nivel, causa, sexo=None, pasta_cache=None,
                 destino[1][g] += obt_mun.get(chave, [0] * NG)[g]
                 destino[2][g] += cau_mun.get(chave, [0] * NG)[g]
         for (unidade, s), (pessoas, obitos, causa_g) in sorted(soma.items()):
-            linha = {"nivel": nivel, "codigo": unidade, "periodo": periodo, "sexo": s,
+            linha = {**_identificacao(nivel, unidade, cadastro), "periodo": periodo, "sexo": s,
                      "anos_periodo": ",".join(str(a) for a in anos_periodo),
                      "periodo_completo": len(anos_periodo) == len(PERIODOS[periodo]),
                      "causa": causa, "obitos_causa": sum(causa_g), "obitos": sum(obitos),

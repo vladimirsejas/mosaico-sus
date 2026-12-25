@@ -142,6 +142,32 @@ def _unidade(municipio, cadastro, nivel):
     return "BR"
 
 
+SIGLAS_UF = {
+    "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA", "16": "AP", "17": "TO",
+    "21": "MA", "22": "PI", "23": "CE", "24": "RN", "25": "PB", "26": "PE", "27": "AL",
+    "28": "SE", "29": "BA", "31": "MG", "32": "ES", "33": "RJ", "35": "SP", "41": "PR",
+    "42": "SC", "43": "RS", "50": "MS", "51": "MT", "52": "GO", "53": "DF",
+}
+
+
+def _identificacao(nivel, unidade, cadastro):
+    """Primeiras colunas de cada linha: nível, código e, quando se conhece, o nome.
+
+    O nome vem do CADMUN nos municípios e é a sigla nas UFs. Nos outros níveis
+    não há coluna nova (em regiao_saude o próprio código já é o nome).
+    """
+    colunas = {"nivel": nivel, "codigo": unidade}
+    if nivel == "municipio":
+        nome = cadastro.get(unidade, {}).get("nome")
+    elif nivel == "uf":
+        nome = SIGLAS_UF.get(unidade)
+    else:
+        nome = None
+    if nome:
+        colunas["nome"] = nome
+    return colunas
+
+
 def _juntar_sexos(dados):
     """Soma homens e mulheres sob o código de sexo '0' (ambos)."""
     junto = defaultdict(lambda: [0] * NG)
@@ -227,7 +253,7 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
             py = p_unidade[(unidade, sexo)]
             total_obitos = sum(d)
             linha = {
-                "nivel": nivel, "codigo": unidade, "periodo": periodo, "sexo": sexo,
+                **_identificacao(nivel, unidade, cadmun), "periodo": periodo, "sexo": sexo,
                 "obitos": total_obitos, "pessoas_ano": sum(py),
                 "instavel": total_obitos < LIMITE_INSTAVEL,
             }
