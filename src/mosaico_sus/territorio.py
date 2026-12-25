@@ -26,6 +26,8 @@ CAMPOS_CAUSA = (
     "e0_sem_causa", "ganho_e0", "e0_sem_causa_ic_inf", "e0_sem_causa_ic_sup",
     "ganho_e0_ic_inf", "ganho_e0_ic_sup",
 )
+CAMPOS_CENARIO = {campo: campo.replace("e0_sem_causa", "e0_cenario")
+                  .replace("ganho_e0", "ganho_e0_cenario") for campo in CAMPOS_CAUSA}
 
 
 def _somar(destino, origem):
@@ -177,7 +179,7 @@ def _juntar_sexos(dados):
 
 
 def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sexos=False,
-            periodos_incompletos="excluir", simulacoes=SIMULACOES):
+            periodos_incompletos="excluir", simulacoes=SIMULACOES, reducao=None):
     """Agrega óbitos e população por território e período e calcula indicadores.
 
     contagens aceita chaves (município, sexo, grupo) ou
@@ -200,6 +202,10 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
     sem aviso: a escolha é explícita e cada linha traz periodo_completo.
     Em ambos os casos, linhas com dados anuais trazem anos_periodo (anos
     efetivamente somados) e periodo_completo.
+
+    reducao (0 a 1, só com contagens_causa) troca a causa eliminada por um
+    cenário de redução parcial; as colunas passam a ser reducao_percentual,
+    e0_cenario e ganho_e0_cenario (com os intervalos).
 
     simulacoes é o número de sorteios de Poisson dos intervalos de 95%
     (padrão SIMULACOES = 200, com semente fixa SEMENTE).
@@ -271,7 +277,8 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
                     linha["e0_ic_sup"] = ic["superior"]
                 if contagens_causa is not None:
                     sc = intervalo_causa(c_unidade[(unidade, sexo)], d, py, sexo,
-                                         simulacoes=simulacoes, semente=SEMENTE)
+                                         simulacoes=simulacoes, semente=SEMENTE,
+                                         reducao=1.0 if reducao is None else reducao)
                     for campo in CAMPOS_CAUSA:
                         linha[campo] = sc[campo] if sc is not None else None
             else:
@@ -282,5 +289,10 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
                 if contagens_causa is not None:
                     for campo in CAMPOS_CAUSA:
                         linha[campo] = None
+            if reducao is not None and contagens_causa is not None:
+                # Redução parcial não é "sem a causa": as colunas mudam de nome.
+                linha["reducao_percentual"] = round(100 * reducao, 6)
+                for campo in CAMPOS_CAUSA:
+                    linha[CAMPOS_CENARIO[campo]] = linha.pop(campo)
             resultado.append(linha)
     return resultado

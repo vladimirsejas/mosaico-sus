@@ -50,8 +50,12 @@ def intervalo_e0(obitos, pessoas_ano, sexo, simulacoes=200, semente=20261124, fa
 
 
 def intervalo_causa(obitos_causa, obitos_total, pessoas_ano, sexo,
-                    simulacoes=200, semente=20261124):
+                    simulacoes=200, semente=20261124, reducao=1.0):
     """Calcula e0 total, e0 sem a causa e o ganho, com intervalos de 95%.
+
+    reducao (0 a 1) é a fração dos óbitos da causa retirada; com 1 (padrão) é
+    a causa eliminada. Com 0,2, "sem_causa" é o cenário com 20% a menos
+    óbitos pela causa. É um cenário matemático, não uma previsão.
 
     A taxa sem a causa é a taxa total menos a taxa da causa, nunca abaixo de
     zero (como o denominador é o mesmo, equivale a subtrair os óbitos).
@@ -60,7 +64,11 @@ def intervalo_causa(obitos_causa, obitos_total, pessoas_ano, sexo,
     """
     outras = [max(0, t - c) for t, c in zip(obitos_total, obitos_causa)]
     total = tabua_de_vida(obitos_total, pessoas_ano, sexo)
-    sem = tabua_de_vida(outras, pessoas_ano, sexo)
+    if not 0 <= reducao <= 1:
+        raise ValueError("a redução deve estar entre 0 e 1 (0% a 100%)")
+    resta = 1 - reducao
+    sem = tabua_de_vida([o + resta * min(c, t) for o, c, t in
+                         zip(outras, obitos_causa, obitos_total)], pessoas_ano, sexo)
     if total is None or sem is None:
         return None
     rng = random.Random(semente)
@@ -69,7 +77,7 @@ def intervalo_causa(obitos_causa, obitos_total, pessoas_ano, sexo,
         sc = [sortear_poisson(x, rng) for x in obitos_causa]
         so = [sortear_poisson(x, rng) for x in outras]
         r_tot = tabua_de_vida([a + b for a, b in zip(sc, so)], pessoas_ano, sexo)
-        r_sem = tabua_de_vida(so, pessoas_ano, sexo)
+        r_sem = tabua_de_vida([o + resta * c for o, c in zip(so, sc)], pessoas_ano, sexo)
         if r_tot is None or r_sem is None:
             continue
         if r_tot["e0"] != r_tot["e0"] or r_sem["e0"] != r_sem["e0"]:

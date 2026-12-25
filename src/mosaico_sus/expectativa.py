@@ -226,7 +226,7 @@ def _pasta_cache(pasta_cache):
 
 def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None,
                         periodos_incompletos="excluir", simulacoes=SIMULACOES,
-                        retornar_metadados=False):
+                        retornar_metadados=False, reducao=None):
     """Baixa dados públicos e devolve indicadores agregados em linhas CSV.
 
     nivel: "municipio", "microrregiao", "regiao_saude", "uf" ou "brasil".
@@ -248,6 +248,10 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     (tábua com a causa eliminada: taxa total menos taxa da causa, nunca
     abaixo de zero) e ganho_e0 (e0 sem a causa menos e0 total), com
     intervalos de 95%. Sem causa, nada muda.
+
+    reducao (0 a 1, exige causa) calcula um cenário com essa fração dos
+    óbitos da causa a menos, nas colunas e0_cenario e ganho_e0_cenario. É um
+    cenário matemático, não uma previsão.
 
     sexo="0" soma os dois sexos e devolve uma linha por território com
     sexo "0" (ambos); None continua devolvendo uma linha por sexo.
@@ -281,6 +285,11 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     filtro_sexo = None if sexo in (None, "0") else sexo
     if causa is not None:
         validar_causa(causa)
+    if reducao is not None:
+        if causa is None:
+            raise ValueError("a redução precisa de uma causa (opção --causa)")
+        if not 0 <= reducao <= 1:
+            raise ValueError("a redução deve estar entre 0% e 100%")
     validar_periodos_incompletos(periodos_incompletos)
     simulacoes = validar_simulacoes(simulacoes)
     lista_anos = _anos(anos)
@@ -345,7 +354,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
         warnings.filterwarnings("ignore", message="períodos incompletos", category=UserWarning)
         linhas = agregar(contagens, populacao, cadastro, nivel, contagens_causa,
                          ambos_sexos=(sexo == "0"), periodos_incompletos=periodos_incompletos,
-                         simulacoes=simulacoes)
+                         simulacoes=simulacoes, reducao=reducao)
     incompletos = periodos_incompletos_dos_anos(lista_anos)
     if incompletos and periodos_incompletos == "excluir":
         warnings.warn(
