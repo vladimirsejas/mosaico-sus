@@ -2,6 +2,7 @@
 
 import ftplib
 import io
+import math
 import time
 import zipfile
 import zlib
@@ -190,6 +191,8 @@ def ler_populacao(zip_bytes):
         pessoas = float(campo("POP").replace(",", "."))
         if pessoas < 0:
             raise ValueError("população não pode ser negativa")
+        if not math.isfinite(pessoas):
+            raise ValueError("população não é um número finito: %r" % campo("POP"))
         pop[(municipio, sexo)][grupo_da_idade(idade)] += pessoas
     return dict(pop)
 

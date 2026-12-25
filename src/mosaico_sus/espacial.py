@@ -125,7 +125,7 @@ def vizinhos_microrregioes(pasta_cache=None, contiguidade="rainha"):
 def _preparar(valores, vizinhos):
     """Mantém unidades com valor e com pelo menos um vizinho com valor."""
     com_valor = {str(k): float(v) for k, v in valores.items()
-                 if v is not None and v == v}
+                 if v is not None and math.isfinite(float(v))}
     viz = {k: sorted(n for n in vizinhos.get(k, ()) if n in com_valor and n != k)
            for k in com_valor}
     unidades = sorted(k for k in com_valor if viz[k])
