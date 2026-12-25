@@ -20,6 +20,7 @@ from .datasus import (
 )
 from .cobertura import verificar_cobertura
 from .causas import filtrar_por_causa, tamanho_da_causa, validar_causa
+from .perfil import contar_perfil
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO, suprimir
 from .regioes import NIVEL as NIVEL_REGIAO, ORIGEM as ORIGEM_REGIOES
 from .territorio import (
@@ -207,7 +208,7 @@ def _cadastro(cache):
 # Os resultados são idênticos aos calculados a partir do arquivo bruto.
 # 2: códigos de idade inválidos deixaram de contar como menores de 1 ano.
 # 3: o agregado leva o SHA-256 do próprio conteúdo e do arquivo de origem.
-VERSAO_AGREGADO = 3
+VERSAO_AGREGADO = 4
 TAMANHO_CAUSA_AGREGADO = 4
 
 
@@ -281,9 +282,14 @@ def _contagens_sim(caminho, cache):
 
         origem = {}
 
+        extras = {}
+
         def interpretar(bruto):
             origem.update(_resumo(bruto))
             dbf = conferir_dbf(dbc_para_dbf(bruto))
+            somas, presentes = contar_perfil(dbf)
+            extras["perfil"] = [list(chave) + [n] for chave, n in sorted(somas.items())]
+            extras["campos"] = presentes
             try:
                 contagens, ignorados = contar_obitos(dbf, preservar_causa=True,
                                                      tamanho_causa=TAMANHO_CAUSA_AGREGADO)
@@ -298,10 +304,18 @@ def _contagens_sim(caminho, cache):
         dados = {"versao": VERSAO_AGREGADO, "tem_causa": tem_causa,
                  "origem": origem, "ignorados": ignorados,
                  "contagens": [[m, s, g, c, n] for (m, s, g, c), n in sorted(contagens.items())]}
+        dados.update(extras)
         _gravar_agregado(agregado, dados)
         _descartar_bruto(caminho, cache, existia)
     contagens = {(m, s, g, c): n for m, s, g, c, n in dados["contagens"]}
     return contagens, dict(dados["ignorados"]), dados["tem_causa"]
+
+
+def _perfil_sim(caminho, cache):
+    """Somas dos campos da ficha de um arquivo do SIM: (somas, campos presentes)."""
+    _contagens_sim(caminho, cache)  # grava o agregado, se preciso
+    dados = _ler_agregado(_arquivo_agregado(caminho, cache))
+    return {(m, c, e, v): n for m, c, e, v, n in dados["perfil"]}, dados["campos"]
 
 
 def _populacao_do_ano(caminho, cache):
