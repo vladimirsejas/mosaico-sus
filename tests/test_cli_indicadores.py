@@ -61,3 +61,10 @@ def test_relatorio_tem_as_secoes_novas(monkeypatch, tmp_path):
         assert trecho in texto, trecho
     curto = relatorio("AC", "2022-2024", "municipio", MUN, pasta_cache=tmp_path)
     assert "pelo menos 5 anos" in curto and "ao longo do tempo" not in curto
+
+
+def test_nome_sem_acento_e_reconhecido():
+    from mosaico_sus.relatorio import _achar
+
+    linhas = [{"codigo": "120010", "nome": "Brasiléia"}]
+    assert _achar(linhas, "brasileia", "municipio") == "120010"

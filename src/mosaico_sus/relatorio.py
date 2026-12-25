@@ -6,6 +6,8 @@ perdidos e a qualidade do registro. A referência é o estado do território e,
 quando se pedem várias UFs, também o conjunto delas. Resultado descritivo.
 """
 
+import unicodedata
+
 from .apvp import anos_potenciais_perdidos
 from .decomposicao_territorial import GRUPOS, decomposicao_territorial
 from .desvantagem import MINIMO_PERIODOS, desvantagem_persistente
@@ -51,14 +53,20 @@ def _tabela(cabecalho, linhas):
     return "\n".join(partes)
 
 
+def _simples(texto):
+    """Sem acentos e em minúsculas, para quem digita "Brasileia"."""
+    decomposto = unicodedata.normalize("NFD", str(texto))
+    return "".join(c for c in decomposto if not unicodedata.combining(c)).casefold()
+
+
 def _achar(linhas, territorio, nivel):
     """Código do território a partir do código ou do nome."""
-    alvo = str(territorio).strip().casefold()
+    alvo = _simples(str(territorio).strip())
     opcoes = {l["codigo"]: l.get("nome") for l in linhas}
     for codigo, nome in opcoes.items():
         # Nas regiões de saúde o código é "Nome - UF"; aceita-se também só o nome.
         nomes = (str(codigo), str(codigo).rsplit(" - ", 1)[0], str(nome or ""))
-        if alvo in (n.casefold() for n in nomes):
+        if alvo in (_simples(n) for n in nomes):
             return codigo
     exemplos = ", ".join(sorted("%s (%s)" % (c, n) if n else str(c)
                                 for c, n in opcoes.items())[:30])
