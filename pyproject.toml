@@ -9,7 +9,7 @@ description = "Indicadores territoriais de saúde a partir de dados públicos do
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
-authors = [{name = "vladimirsejas"}]
+authors = [{name = "Vladimir Queiroz Sejas"}]
 dependencies = []
 
 [project.optional-dependencies]
