@@ -19,7 +19,7 @@ PERIODOS = {
 LIMITE_INSTAVEL = 100
 SIMULACOES = 200
 SEMENTE = 20261124
-# Com menos de 20 simulações válidas, intervalo_95 devolve NaN.
+# Com menos de 20 simulações o intervalo não é calculado.
 MINIMO_SIMULACOES = 20
 PERIODOS_INCOMPLETOS = ("excluir", "incluir")
 CAMPOS_CAUSA = (
