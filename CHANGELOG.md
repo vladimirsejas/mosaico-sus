@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.15.0 (comparação entre períodos e territórios)
+
+Nenhum número das saídas anteriores muda.
+
+- Novo comando `python -m mosaico_sus.comparar`: diferença entre dois períodos, ou entre cada território e um de referência, com intervalo de 95% (MOVER, Zou e Donner, 2008), em CSV. Vale para `e0`, taxas e qualquer coluna com `_ic_inf` e `_ic_sup`.
+
 ## 0.14.0 (nomes e Brasil inteiro)
 
 Nenhum número muda.

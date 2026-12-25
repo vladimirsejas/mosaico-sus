@@ -47,6 +47,16 @@ python -m mosaico_sus --uf AC --anos 2015-2019 --nivel municipio --saida acre.cs
 
 Nos níveis `municipio` e `uf`, a coluna `nome` traz o nome do município ou a sigla da UF. Para o país inteiro, use `--uf BR` (baixa as 27 UFs; o primeiro cálculo demora).
 
+Para saber quanto mudou, e se a mudança vai além do acaso, compare dois períodos ou cada território com um de referência:
+
+```bash
+python -m mosaico_sus --uf AC --anos 2015-2024 --nivel regiao_saude --saida e0.csv
+python -m mosaico_sus.comparar --entrada e0.csv --inicial 2015-2019 --final 2022-2024 --saida mudanca.csv
+python -m mosaico_sus.comparar --entrada e0.csv --referencia "Baixo Acre e Purus - AC" --saida contra.csv
+```
+
+Cada linha traz `diferenca` (final menos inicial, ou território menos referência), `diferenca_ic_inf`, `diferenca_ic_sup` e `distinguivel`, que é `True` quando o intervalo não contém zero. O intervalo combina os dois de origem (método MOVER) e, como eles, mede só o acaso, não o sub-registro. `--campo taxa_padronizada` compara taxas.
+
 Os níveis aceitos são `municipio`, `microrregiao`, `regiao_saude`, `uf` e `brasil`. O sexo `1` representa homens e `2` representa mulheres. Quando omitido, os dois sexos são calculados.
 
 ### Regiões de Saúde (`nivel="regiao_saude"`)
