@@ -20,6 +20,7 @@ import os
 from functools import lru_cache
 
 from .idades import NG
+from .listas import ler_lista
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO
 from .taxas import POR, limites_poisson, padronizar, populacao_padrao
 from .territorio_causas import somar_por_territorio
@@ -34,6 +35,9 @@ FAIXAS = {"0-4": range(0, 2), "5-74": range(2, 16)}
 _ARQUIVO = os.path.join(os.path.dirname(__file__), "dados", "causas_evitaveis.csv")
 
 
+_SHA256 = "7559cb7291273b52fbcd78c77f9c4b342b0196fc23754d876aae46d9906b145e"
+
+
 def _intervalos(texto):
     pares = []
     for item in texto.split():
@@ -45,7 +49,7 @@ def _intervalos(texto):
 @lru_cache(maxsize=None)
 def _lista():
     listas = {}
-    with open(_ARQUIVO, encoding="utf-8", newline="") as arquivo:
+    with ler_lista(_ARQUIVO, _SHA256) as arquivo:
         for linha in csv.DictReader(arquivo, delimiter=";"):
             listas.setdefault(linha["lista"], []).append(
                 (linha["grupo"], _intervalos(linha["codigos"]), _intervalos(linha["excluir"] or "")))

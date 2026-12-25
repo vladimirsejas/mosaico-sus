@@ -18,7 +18,7 @@ from .causas import causa_no_intervalo
 from .idades import INICIO, NG
 from .incerteza import intervalo_95, sortear_poisson
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO
-from .territorio import SEMENTE, SIMULACOES
+from .territorio import SEMENTE, SIMULACOES, validar_simulacoes
 from .territorio_causas import somar_por_territorio
 
 ORIGEM = {
@@ -49,6 +49,7 @@ def morte_prematura(ufs, anos, nivel, sexo=None, pasta_cache=None,
     probabilidade é a chance (0 a 1) de morrer entre os 30 e os 70 anos, com
     IC 95% por simulação de Poisson dos óbitos (população fixa).
     """
+    simulacoes = validar_simulacoes(simulacoes)
     somas = somar_por_territorio(ufs, anos, nivel, sexo, pasta_cache, periodos_incompletos)
     linhas = []
     for colunas, pessoas, causas in somas:

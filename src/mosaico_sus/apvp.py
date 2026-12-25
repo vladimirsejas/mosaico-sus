@@ -13,7 +13,7 @@ método direto com a população do Brasil em 2010 abaixo do limite.
 from .decomposicao_territorial import GRUPOS, grupo_da_causa
 from .idades import INICIO, LARG, NG
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO
-from .taxas import populacao_padrao
+from .taxas import populacao_padrao, validar_pesos
 from .territorio_causas import somar_por_territorio
 
 LIMITE_PADRAO = 70
@@ -38,7 +38,7 @@ def anos_potenciais_perdidos(ufs, anos, nivel, sexo=None, pasta_cache=None,
     perdidos = anos_perdidos_por_faixa(limite)
     idades = [i for i in range(NG) if INICIO[i] < limite]
     somas = somar_por_territorio(ufs, anos, nivel, sexo, pasta_cache, periodos_incompletos)
-    pesos = list(padrao) if padrao is not None else populacao_padrao(pasta_cache)
+    pesos = validar_pesos(padrao if padrao is not None else populacao_padrao(pasta_cache))
     peso_total = float(sum(pesos[i] for i in idades))
     linhas = []
     for colunas, pessoas, causas in somas:
@@ -64,9 +64,11 @@ def anos_potenciais_perdidos(ufs, anos, nivel, sexo=None, pasta_cache=None,
                 linha["taxa_apvp"] = linha["taxa_padronizada_apvp"] = None
             else:
                 linha["taxa_apvp"] = apvp / expostos * POR
-                linha["taxa_padronizada_apvp"] = sum(
+                # Faixa com peso e sem população: a taxa não existe (não é zero).
+                linha["taxa_padronizada_apvp"] = None if any(
+                    pesos[i] > 0 and not pessoas[i] > 0 for i in idades) else sum(
                     pesos[i] * obitos[i] * perdidos[i] / pessoas[i]
-                    for i in idades if pessoas[i] > 0) / peso_total * POR
+                    for i in idades if pesos[i] > 0) / peso_total * POR
             linha["suprimido_por"] = "+".join(motivos)
             linhas.append(linha)
     return linhas

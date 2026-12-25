@@ -9,6 +9,16 @@
 - O relatório de território ganhou três seções; o nome do território é aceito sem acentos.
 - Nenhum indicador existente muda de valor.
 
+### Correções de integridade
+
+- Códigos de idade do SIM inválidos (unidades inexistentes ou fora dos limites) deixaram de contar como menores de 1 ano.
+- DBF, DBC e ZIP truncados ou incoerentes são recusados.
+- Cache com SHA-256 (versão 3); novas opções `atualizar=True` e `--atualizar`.
+- Pesos e população não finitos são recusados; taxa sem denominador fica vazia.
+- Tábua em que ninguém chega aos 15 anos deixou de quebrar; sem intervalo quando mais de 2,5% das simulações falham.
+- `instavel` passa a marcar intervalos de e0 mais largos que 5 anos, ou ausentes.
+- Listas do pacote conferidas por SHA-256; `morte_prematura` valida as simulações; `__version__` corrigida.
+
 ## 0.16.0
 
 - `--evitaveis`: mortes evitáveis pela Lista Brasileira (0-4 e 5-74 anos).

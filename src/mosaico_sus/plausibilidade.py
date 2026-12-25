@@ -16,6 +16,8 @@ Territórios sem e0 (suprimidos) não são avaliados. Só pegar casos extremos
 não prova que o resto do registro esteja completo.
 """
 
+import math
+
 LIMITE_HOMENS = 85.0
 LIMITE_MULHERES = 90.0
 DIFERENCA_MAXIMA = 15.0
@@ -24,7 +26,8 @@ DIFERENCA_MAXIMA = 15.0
 def _numero(valor):
     if valor is None or str(valor).strip() == "":
         return None
-    return float(valor)
+    numero = float(valor)
+    return numero if math.isfinite(numero) else None
 
 
 def territorios_implausiveis(linhas, campo="e0", limite_homens=LIMITE_HOMENS,

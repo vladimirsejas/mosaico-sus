@@ -137,8 +137,9 @@ def relatorio(ufs, anos, nivel, territorio, pasta_cache=None, periodos_incomplet
             if l is None or l.get("e0") is None:
                 celulas.append("—")
             else:
-                celulas.append("%s (%s a %s)" % (_num(l["e0"]), _num(l.get("e0_ic_inf")),
-                                                 _num(l.get("e0_ic_sup"))))
+                celulas.append("%s (%s a %s)%s" % (_num(l["e0"]), _num(l.get("e0_ic_inf")),
+                                                   _num(l.get("e0_ic_sup")),
+                                                   " — instável" if l.get("instavel") else ""))
         tabela.append([rotulo] + celulas)
     texto += ["## Esperança de vida ao nascer (anos, IC 95%)", _tabela(["Sexo"] + titulos, tabela)]
 

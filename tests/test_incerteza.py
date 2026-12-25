@@ -42,7 +42,8 @@ def test_sortear_poisson_cobre_regimes_e_limites():
 
     rng = RNG()
     assert sortear_poisson(0, rng) == 0
-    assert sortear_poisson(-2, rng) == 0
+    with pytest.raises(ValueError, match="Poisson"):
+        sortear_poisson(-2, rng)
     assert sortear_poisson(1, RNG(aleatorio=0.0)) == 0
     assert sortear_poisson(1, RNG(aleatorio=0.5)) == 1
     grande = RNG(normal=35.6)

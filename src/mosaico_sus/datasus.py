@@ -2,8 +2,10 @@
 
 import ftplib
 import io
+import math
 import time
 import zipfile
+import zlib
 from collections import defaultdict
 
 from .dbc import dbc_para_dbf, ler_dbf
@@ -34,12 +36,8 @@ def _tamanho_remoto(ftp, caminho):
 
 
 def conferir_dbf(dbf):
-    """Devolve o DBF; ValueError se faltarem registros anunciados no cabeçalho."""
-    if len(dbf) < 33:
-        raise ValueError("arquivo DBF incompleto")
-    n_reg, tam_cab, tam_reg, _ = ler_dbf(dbf)
-    if len(dbf) < tam_cab + n_reg * tam_reg:
-        raise ValueError("arquivo DBF incompleto: faltam registros")
+    """Devolve o DBF; ValueError se cabeçalho e conteúdo não baterem (ver ler_dbf)."""
+    ler_dbf(dbf)
     return dbf
 
 
@@ -87,14 +85,31 @@ def baixar(caminho, timeout=300, tentativas=4, espera_base=5):
     ) from ultimo_erro
 
 
-def _grupo_bytes(idade_bytes):
-    """Converte a idade codificada no SIM em grupo etário."""
-    texto = idade_bytes.decode("latin-1").strip()
-    if len(texto) != 3 or not texto.isdigit() or texto[0] == "9":
+# Limites do subcampo de quantidade nas unidades menores que 1 ano: 0 minutos,
+# 1 horas (até 59 porque o layout publicado chama a unidade 1 de minutos),
+# 2 dias (ou horas, no layout), 3 meses.
+_LIMITES_MENOR_DE_1 = {"0": (1, 59), "1": (0, 59), "2": (0, 29), "3": (0, 11)}
+
+
+def _idade_em_anos(texto):
+    """Anos completos de um código IDADE do SIM; None se ignorado ou inválido."""
+    if len(texto) != 3 or any(c not in "0123456789" for c in texto):
         return None
     unidade, valor = texto[0], int(texto[1:])
-    anos = valor if unidade == "4" else (100 + valor if unidade == "5" else 0)
-    return grupo_da_idade(anos)
+    if unidade == "4":
+        return valor
+    if unidade == "5":
+        return 100 + valor
+    limites = _LIMITES_MENOR_DE_1.get(unidade)
+    if limites is None or not limites[0] <= valor <= limites[1]:
+        return None
+    return 0
+
+
+def _grupo_bytes(idade_bytes):
+    """Converte a idade codificada no SIM em grupo etário."""
+    anos = _idade_em_anos(idade_bytes.decode("latin-1").strip())
+    return None if anos is None else grupo_da_idade(anos)
 
 
 def contar_obitos(dbf, preservar_causa=False, tamanho_causa=3):
@@ -148,11 +163,14 @@ def contar_obitos(dbf, preservar_causa=False, tamanho_causa=3):
 
 def ler_populacao(zip_bytes):
     """Lê o ZIP do POPSVS e soma população por município, sexo e faixa etária."""
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as arquivo:
-        nomes = [n for n in arquivo.namelist() if n.lower().endswith(".dbf")]
-        if not nomes:
-            raise ValueError("ZIP do POPSVS não contém DBF")
-        dados = arquivo.read(nomes[0])
+    try:
+        with zipfile.ZipFile(io.BytesIO(zip_bytes)) as arquivo:
+            nomes = [n for n in arquivo.namelist() if n.lower().endswith(".dbf")]
+            if not nomes:
+                raise ValueError("ZIP do POPSVS não contém DBF")
+            dados = arquivo.read(nomes[0])
+    except (zipfile.BadZipFile, zlib.error, EOFError) as erro:
+        raise ValueError("arquivo ZIP do POPSVS incompleto ou corrompido: %s" % erro) from erro
     n_reg, tam_cab, tam_reg, colunas = ler_dbf(dados)
     pos = {nome: (inicio, fim) for nome, inicio, fim in colunas}
     obrigatorios = ("COD_MUN", "SEXO", "IDADE", "POP")
@@ -173,6 +191,8 @@ def ler_populacao(zip_bytes):
         pessoas = float(campo("POP").replace(",", "."))
         if pessoas < 0:
             raise ValueError("população não pode ser negativa")
+        if not math.isfinite(pessoas):
+            raise ValueError("população não é um número finito: %r" % campo("POP"))
         pop[(municipio, sexo)][grupo_da_idade(idade)] += pessoas
     return dict(pop)
 
