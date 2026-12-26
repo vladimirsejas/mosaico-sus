@@ -139,7 +139,7 @@ A lista (`mosaico_sus/dados/regioes_saude.csv`, 5.572 municípios, 439 regiões)
 
 Municípios com dados que não estão na lista (como "município ignorado", código terminado em `0000`) geram um `UserWarning`. Esses óbitos ficam fora das regiões e continuam nos totais de UF e Brasil; por isso a soma das regiões pode ser um pouco menor que o total do estado.
 
-### Mortes evitáveis, anos de vida perdidos e relatório
+## Mortes evitáveis, anos de vida perdidos e relatório
 
 ```bash
 python -m mosaico_sus --uf AC --anos 2022-2024 --nivel regiao_saude --evitaveis --saida evitaveis.csv
@@ -147,34 +147,11 @@ python -m mosaico_sus --uf AC --anos 2022-2024 --nivel regiao_saude --apvp --sai
 python -m mosaico_sus --uf AC --anos 2022-2024 --nivel regiao_saude --relatorio --territorio "Alto Acre" --saida alto_acre.md
 ```
 
-- `--evitaveis`: Lista Brasileira de Mortes Evitáveis, menores de 5 anos e 5 a 74 anos, por grupo, com taxa bruta e padronizada por 100 mil pessoas-ano da faixa (não são coeficientes por nascidos vivos). Códigos em `src/mosaico_sus/dados/causas_evitaveis.csv`, transcritos em 25/12/2026 das notas técnicas do DATASUS ([0 a 4](http://tabnet.datasus.gov.br/cgi/sim/Obitos_Evitaveis_0_a_4_anos.pdf), [5 a 74](http://tabnet.datasus.gov.br/cgi/sim/Obitos_Evitaveis_5_a_74_anos.pdf)). Conferido com o TabNet em 25/12/2026 (Acre, 2024, subgrupos por sexo, 0-4 e 5-74): contagens iguais, exceto um óbito de sexo ignorado, que o TabNet conta e o pacote descarta.
-- **"Evitável" não significa que aquela morte, individualmente, teria sido evitada**: é uma classificação de causas que o sistema de saúde poderia reduzir. Cada grupo da lista sai com contagem e taxa (`taxa_<grupo>`).
+- `--evitaveis`: Lista Brasileira de Mortes Evitáveis, menores de 5 anos e 5 a 74 anos, por grupo, com taxa bruta e padronizada por 100 mil pessoas-ano da faixa (não são coeficientes por nascidos vivos). Códigos em `src/mosaico_sus/dados/causas_evitaveis.csv`, transcritos em 25/12/2026 das notas técnicas do DATASUS ([0 a 4](http://tabnet.datasus.gov.br/cgi/sim/Obitos_Evitaveis_0_a_4_anos.pdf), [5 a 74](http://tabnet.datasus.gov.br/cgi/sim/Obitos_Evitaveis_5_a_74_anos.pdf)). As contagens ainda não foram conferidas contra o TabNet.
 - `--apvp`: anos potenciais de vida perdidos antes dos 70 anos (`--limite-apvp` muda o limite), por grupo de causa, contando o ponto médio de cada faixa etária e incluindo menores de um ano.
 - `--relatorio`: um arquivo Markdown de um território, comparado com o estado (e com o conjunto, se pedir várias UFs): esperança de vida, diferença por causa, mortes evitáveis, APVP e qualidade do registro. Usa o último período completo dos anos pedidos.
 
-#### Para quem não é programador
-
-Os comandos mostram no terminal o que está sendo baixado (UF e ano) e, quando algo dá errado, uma frase dizendo o que fazer: sem internet, sigla de UF errada, ano sem dados, arquivo de saída aberto no Excel. Se uma execução for interrompida, rode o mesmo comando de novo. Para ver o erro completo (suporte), defina a variável de ambiente `MOSAICO_DEBUG=1`.
-
-Os testes que dependem de internet (marcados `rede`) são pulados com aviso quando o servidor não responde.
-
-### Tendências, morte prematura, desvantagem persistente e cenários
-
-```bash
-python -m mosaico_sus --uf AC --anos 2000-2024 --nivel uf --tendencia --serie serie.csv --saida tendencia.csv
-python -m mosaico_sus --uf AC --anos 2000-2024 --nivel uf --prematura --saida prematura.csv
-python -m mosaico_sus --uf AC --anos 2000-2024 --nivel municipio --persistencia --saida persistencia.csv
-python -m mosaico_sus --uf AC --anos 2022-2024 --nivel uf --causa circulatorias --reducao 20 --saida cenario.csv
-```
-
-- `--tendencia`: anos de esperança de vida ganhos por ano (reta) e variação percentual anual da taxa padronizada (log-linear), com IC 95% e classificação (subindo, caindo, sem tendência distinguível). Exige 5 anos ou mais, todos com valor: se um ano é suprimido ou a taxa é zero, a linha diz por que não estimou. É uma única reta, **não é joinpoint**. O intervalo supõe anos independentes; 2020-2021 (pandemia) e municípios pequenos distorcem a leitura. No Acre, em 2000-2024, 19 dos 22 municípios ficaram sem estimativa.
-- `--prematura`: probabilidade de morrer entre 30 e 70 anos, todas as causas e as quatro doenças crônicas do ODS 3.4.1 (I00-I99, C00-C97, E10-E14, J30-J98), pelo método do documento da OMS [NCD Global Monitoring Framework](https://www.who.int/publications/m/item/noncommunicable-diseases-global-monitoring-framework-indicator-definitions-and-specifications) (2014, p. 6), citado nos [metadados do ODS 3.4.1](https://unstats.un.org/sdgs/metadata/files/Metadata-03-04-01.pdf). Sem redistribuição de causas mal definidas nem correção de sub-registro, portanto não é a estimativa da OMS.
-- `--persistencia`: municípios com esperança de vida abaixo da do estado, com o intervalo da diferença sem incluir zero, em todos os períodos completos (mínimo 3). Descritivo. Um registro de óbitos melhor (por exemplo, na capital) pode fazer um município parecer pior que o resto do estado.
-- `--causa ... --reducao 20`: cenário com 20% menos óbitos pela causa (colunas `e0_cenario` e `ganho_e0_cenario`). 0% é o observado e 100% é a causa eliminada. É um cenário matemático, **não uma previsão**.
-
-O relatório do território (`--relatorio`) inclui a chance de morrer entre 30 e 70 anos, a tendência (se os anos pedidos somarem 5 ou mais) e, nos municípios com 3 períodos ou mais, a comparação persistente com o estado.
-
-### Dados de origem
+## Dados de origem
 
 - **Óbitos:** Sistema de Informações sobre Mortalidade (SIM), arquivos DBC disponibilizados pelo DATASUS.
 - **População:** arquivos POPSVS do IBGE/Ministério da Saúde, distribuídos pelo DATASUS.

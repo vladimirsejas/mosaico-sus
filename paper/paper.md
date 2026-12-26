@@ -42,11 +42,7 @@ The high-level interface accepts one or more state abbreviations, a year range, 
 
 The library also counts deaths from avoidable causes according to the Brazilian list for ages 0-4 and 5-74 years [@malta2011], estimates years of potential life lost by cause group, and writes a plain-text report for one territory that compares these measures and life expectancy with its state.
 
-It also estimates annual trends in life expectancy and age-standardized mortality rates, computes the unconditional probability of dying between ages 30 and 70 following the WHO definition for SDG 3.4.1 [@who2014ncd] without redistribution of ill-defined causes or under-registration adjustment, flags municipalities whose life expectancy stays below that of their state across periods, and calculates scenarios of partial cause-of-death reduction. These outputs are descriptive and are not forecasts.
-
-The command-line interface is meant to be usable by people who do not program: it reports download progress, explains predictable failures in plain Portuguese, and recovers from interrupted or corrupted downloads.
-
-The test suite uses small DBF files assembled in memory and does not require network access. An external validation test for Acre in 2015–2019 is marked separately because it requires access to DATASUS and the published EXPVIDA reference result. GitHub Actions runs the offline tests on Linux and Windows with Python 3.9, 3.12 and 3.13.
+The test suite uses small DBF files assembled in memory and does not require network access. An external validation test for Acre in 2015–2019 is marked separately because it requires access to DATASUS and the published EXPVIDA reference result. GitHub Actions runs the offline tests on Python 3.9 and 3.12.
 
 # Comparison with related tools
 

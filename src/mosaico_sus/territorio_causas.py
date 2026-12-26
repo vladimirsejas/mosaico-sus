@@ -6,7 +6,7 @@ perdidos; segue as mesmas regras de agregação da tábua de vida.
 
 import warnings
 
-from .datasus import CAMINHO_POP, CAMINHO_SIM
+from .datasus import CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, ler_cadmun
 from .idades import NG
 from .regioes import avisar_sem_regiao
 from .territorio import (
@@ -17,13 +17,11 @@ NIVEIS = ("municipio", "microrregiao", "regiao_saude", "uf", "brasil")
 
 
 def somar_por_territorio(ufs, anos, nivel, sexo=None, pasta_cache=None,
-                         periodos_incompletos="excluir", por_ano=False):
+                         periodos_incompletos="excluir"):
     """Lista de (colunas de identificação, pessoas-ano, {causa: óbitos por faixa}).
 
     sexo: "1", "2", "0" (ambos somados) ou None (uma entrada por sexo). As
-    causas são os códigos de 4 caracteres de CAUSABAS. Com por_ano=True,
-    cada ano é um "período" próprio (série anual), de qualquer ano a partir
-    de 1996.
+    causas são os códigos de 4 caracteres de CAUSABAS.
     """
     from . import expectativa as exp
 
@@ -42,13 +40,10 @@ def somar_por_territorio(ufs, anos, nivel, sexo=None, pasta_cache=None,
     if not lista_anos or any(a < 1996 or a > 2100 for a in lista_anos):
         raise ValueError("faixa de anos inválida (o SIM com CID-10 começa em 1996)")
     cache = exp._pasta_cache(pasta_cache)
-    cadastro = exp._cadastro(cache)
+    cadastro = ler_cadmun(exp._ler_cache(CAMINHO_CADMUN, cache))
     codigos_uf = {exp.COD_UF[uf] for uf in ufs}
     municipios = {m for m, item in cadastro.items() if item.get("uf") in codigos_uf}
-    if por_ano:
-        periodos, incompletos = {str(a): (a,) for a in sorted(lista_anos)}, []
-    else:
-        periodos, incompletos = _periodos_disponiveis(lista_anos, True, periodos_incompletos)
+    periodos, incompletos = _periodos_disponiveis(lista_anos, True, periodos_incompletos)
     if incompletos and periodos_incompletos == "excluir":
         warnings.warn("períodos incompletos não calculados: "
                       + "; ".join(nome for nome, _ in incompletos)
@@ -90,6 +85,6 @@ def somar_por_territorio(ufs, anos, nivel, sexo=None, pasta_cache=None,
         for (unidade, sx), (pessoas, causas) in sorted(soma.items()):
             colunas = {**_identificacao(nivel, unidade, cadastro), "periodo": periodo, "sexo": sx,
                        "anos_periodo": ",".join(str(a) for a in anos_periodo),
-                       "periodo_completo": por_ano or len(anos_periodo) == len(PERIODOS[periodo])}
+                       "periodo_completo": len(anos_periodo) == len(PERIODOS[periodo])}
             saida.append((colunas, pessoas, causas))
     return saida

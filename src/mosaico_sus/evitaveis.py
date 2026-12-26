@@ -8,11 +8,7 @@ técnicas do DATASUS (ORIGEM). Óbito fora dos grupos da lista é "demais"
 As taxas são por 100 mil pessoas-ano da própria faixa etária, também para
 menores de cinco anos (não são coeficientes por nascidos vivos). A
 padronizada usa o método direto com a população do Brasil em 2010, restrita
-às idades da faixa. A lista foi atualizada em 2010 (menores de cinco anos) e
-em 2011 (5 a 74 anos).
-
-"Evitável" classifica grupos de causa que o sistema de saúde poderia
-reduzir; não significa que cada uma daquelas mortes teria sido evitada.
+às idades da faixa.
 """
 
 import csv
@@ -20,7 +16,6 @@ import os
 from functools import lru_cache
 
 from .idades import NG
-from .listas import ler_lista
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO
 from .taxas import POR, limites_poisson, padronizar, populacao_padrao
 from .territorio_causas import somar_por_territorio
@@ -35,9 +30,6 @@ FAIXAS = {"0-4": range(0, 2), "5-74": range(2, 16)}
 _ARQUIVO = os.path.join(os.path.dirname(__file__), "dados", "causas_evitaveis.csv")
 
 
-_SHA256 = "7559cb7291273b52fbcd78c77f9c4b342b0196fc23754d876aae46d9906b145e"
-
-
 def _intervalos(texto):
     pares = []
     for item in texto.split():
@@ -49,7 +41,7 @@ def _intervalos(texto):
 @lru_cache(maxsize=None)
 def _lista():
     listas = {}
-    with ler_lista(_ARQUIVO, _SHA256) as arquivo:
+    with open(_ARQUIVO, encoding="utf-8", newline="") as arquivo:
         for linha in csv.DictReader(arquivo, delimiter=";"):
             listas.setdefault(linha["lista"], []).append(
                 (linha["grupo"], _intervalos(linha["codigos"]), _intervalos(linha["excluir"] or "")))
@@ -81,9 +73,8 @@ def mortes_evitaveis(ufs, anos, nivel, sexo=None, pasta_cache=None,
 
     Cada linha traz obitos (todas as causas na faixa), evitaveis,
     prop_evitaveis, uma contagem por grupo da lista (vazia nos grupos da
-    outra faixa), taxa_<grupo> (taxa bruta por 100 mil de cada grupo da
-    lista), taxa_evitaveis e taxa_padronizada_evitaveis por 100 mil, com
-    IC 95%. A supressão segue a de taxa_por_causa: territórios com poucos
+    outra faixa), taxa_evitaveis e taxa_padronizada_evitaveis por 100 mil,
+    com IC 95%. A supressão segue a de taxa_por_causa: territórios com poucos
     óbitos (todas as idades) ou população ficam sem taxas.
     """
     somas = somar_por_territorio(ufs, anos, nivel, sexo, pasta_cache, periodos_incompletos)
@@ -115,10 +106,6 @@ def mortes_evitaveis(ufs, anos, nivel, sexo=None, pasta_cache=None,
                      "prop_evitaveis": evitaveis / obitos_faixa if obitos_faixa else None,
                      "pessoas_ano": expostos}
             linha.update({g: contagem.get(g) for g in todos})
-            for g in todos:
-                if g not in nao_evitaveis:
-                    linha["taxa_" + g] = (contagem[g] / expostos * POR
-                                          if g in contagem and expostos and not motivos else None)
             campos = ("taxa_evitaveis", "taxa_evitaveis_ic_inf", "taxa_evitaveis_ic_sup",
                       "taxa_padronizada_evitaveis", "taxa_padronizada_evitaveis_ic_inf",
                       "taxa_padronizada_evitaveis_ic_sup")

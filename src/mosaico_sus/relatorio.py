@@ -6,16 +6,11 @@ perdidos e a qualidade do registro. A referência é o estado do território e,
 quando se pedem várias UFs, também o conjunto delas. Resultado descritivo.
 """
 
-import unicodedata
-
 from .apvp import anos_potenciais_perdidos
 from .decomposicao_territorial import GRUPOS, decomposicao_territorial
-from .desvantagem import MINIMO_PERIODOS, desvantagem_persistente
 from .evitaveis import grupos_da_faixa, mortes_evitaveis
 from .expectativa import COD_UF, _anos, expectativa_de_vida
-from .prematura import morte_prematura
 from .qualidade import qualidade_do_registro
-from .tendencias import MINIMO_ANOS, tendencias
 from .territorio import _periodos_disponiveis
 
 NIVEIS = ("municipio", "microrregiao", "regiao_saude", "uf")
@@ -53,20 +48,14 @@ def _tabela(cabecalho, linhas):
     return "\n".join(partes)
 
 
-def _simples(texto):
-    """Sem acentos e em minúsculas, para quem digita "Brasileia"."""
-    decomposto = unicodedata.normalize("NFD", str(texto))
-    return "".join(c for c in decomposto if not unicodedata.combining(c)).casefold()
-
-
 def _achar(linhas, territorio, nivel):
     """Código do território a partir do código ou do nome."""
-    alvo = _simples(str(territorio).strip())
+    alvo = str(territorio).strip().casefold()
     opcoes = {l["codigo"]: l.get("nome") for l in linhas}
     for codigo, nome in opcoes.items():
         # Nas regiões de saúde o código é "Nome - UF"; aceita-se também só o nome.
         nomes = (str(codigo), str(codigo).rsplit(" - ", 1)[0], str(nome or ""))
-        if alvo in (_simples(n) for n in nomes):
+        if alvo in (n.casefold() for n in nomes):
             return codigo
     exemplos = ", ".join(sorted("%s (%s)" % (c, n) if n else str(c)
                                 for c, n in opcoes.items())[:30])
@@ -137,9 +126,8 @@ def relatorio(ufs, anos, nivel, territorio, pasta_cache=None, periodos_incomplet
             if l is None or l.get("e0") is None:
                 celulas.append("—")
             else:
-                celulas.append("%s (%s a %s)%s" % (_num(l["e0"]), _num(l.get("e0_ic_inf")),
-                                                   _num(l.get("e0_ic_sup")),
-                                                   " — instável" if l.get("instavel") else ""))
+                celulas.append("%s (%s a %s)" % (_num(l["e0"]), _num(l.get("e0_ic_inf")),
+                                                 _num(l.get("e0_ic_sup"))))
         tabela.append([rotulo] + celulas)
     texto += ["## Esperança de vida ao nascer (anos, IC 95%)", _tabela(["Sexo"] + titulos, tabela)]
 
@@ -196,81 +184,6 @@ def relatorio(ufs, anos, nivel, territorio, pasta_cache=None, periodos_incomplet
                       [[ROTULOS_GRUPOS[g]] + [_num(v, 2) for v in campo(por_causa[g], "taxa_padronizada_apvp")]
                        for g in ["total"] + ordem])]
 
-    prematuras = {}
-
-    def prematura(u, n):
-        chave = (tuple(u), n)
-        if chave not in prematuras:
-            prematuras[chave] = morte_prematura(u, anos_periodo, n, "0", **comum)
-        return prematuras[chave]
-
-    tabela = []
-    for causa, rotulo in (("todas", "Todas as causas"),
-                          ("dcnt", "Quatro doenças crônicas (ODS 3.4.1)")):
-        linhas = valores(prematura, causa=causa)
-        celulas = []
-        for l in linhas:
-            if l is None or l["probabilidade"] is None:
-                celulas.append("—")
-            else:
-                celulas.append("%s (%s a %s)" % (_pct(l["probabilidade"]),
-                                                 _pct(l["probabilidade_ic_inf"]),
-                                                 _pct(l["probabilidade_ic_sup"])))
-        tabela.append([rotulo] + celulas)
-    texto += ["## Chance de morrer entre os 30 e os 70 anos (IC 95%)",
-              _tabela(["Causas"] + titulos, tabela)]
-
-    serie_anos = sorted(a for lista in periodos.values() for a in lista)
-    texto.append("## Tendência ano a ano (ambos os sexos)")
-    if len(serie_anos) < MINIMO_ANOS:
-        texto.append("Peça pelo menos %d anos (por exemplo, 2010-2024) para estimar."
-                     % MINIMO_ANOS)
-    else:
-        series = {}
-
-        def tendencia(u, n):
-            chave = (tuple(u), n)
-            if chave not in series:
-                series[chave] = tendencias(u, serie_anos, n, "0", pasta_cache=pasta_cache)[1]
-            return series[chave]
-
-        tabela, notas = [], []
-        for indicador, rotulo, casas in (("e0", "Esperança de vida (anos por ano)", 2),
-                                         ("taxa_padronizada",
-                                          "Mortalidade padronizada (% ao ano)", 1)):
-            linhas = valores(tendencia, indicador=indicador)
-            celulas = []
-            for titulo, l in zip(titulos, linhas):
-                if l is None or l["variacao_anual"] is None:
-                    celulas.append("não estimada")
-                    if l is not None:
-                        notas.append("%s: %s." % (titulo, l["motivo"]))
-                else:
-                    celulas.append("%s (%s a %s), %s" % (
-                        _num(l["variacao_anual"], casas), _num(l["ic_inf"], casas),
-                        _num(l["ic_sup"], casas), l["classificacao"]))
-            tabela.append([rotulo] + celulas)
-        primeira = valores(tendencia, indicador="e0")[0]
-        texto.append("Anos %d a %d, uma única reta (não é joinpoint)."
-                     % (serie_anos[0], serie_anos[-1]))
-        texto.append(_tabela(["Indicador"] + titulos, tabela))
-        notas = list(dict.fromkeys(notas))
-        if primeira is not None:
-            notas.append("Avisos para %s: %s." % (nome, primeira["avisos"]))
-        texto += notas
-
-    if nivel == "municipio" and len(periodos) >= MINIMO_PERIODOS:
-        linhas = desvantagem_persistente(
-            ufs, [a for lista in periodos.values() for a in lista], "0", pasta_cache=pasta_cache)
-        linha = next((l for l in linhas if l["codigo"] == codigo), None)
-        texto.append("## Esperança de vida abaixo da do estado ao longo do tempo")
-        if linha is None:
-            texto.append("Sem dados para este município.")
-        else:
-            texto.append("Abaixo do estado em %d de %d períodos avaliados: %s."
-                         % (linha["periodos_abaixo"], linha["periodos_avaliados"],
-                            linha["situacao"]))
-
     qual = valores(lambda u, n: qualidade_do_registro(u, anos_periodo, n, "0", **comum))
     texto += ["## Qualidade do registro",
               _tabela(["Medida"] + titulos,
@@ -281,7 +194,5 @@ def relatorio(ufs, anos, nivel, territorio, pasta_cache=None, periodos_incomplet
               "## Como ler",
               "Comparações entre territórios são descritivas e não mostram causa. Muitas causas "
               "mal definidas ou de intenção indeterminada distorcem a comparação por causa. "
-              "Morte evitável é uma classificação de causas que o sistema de saúde poderia "
-              "reduzir; não significa que cada morte teria sido evitada. "
               "Não há correção de sub-registro. “—” significa suprimido ou não calculável."]
     return "\n\n".join(texto) + "\n"

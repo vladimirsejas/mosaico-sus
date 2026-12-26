@@ -1,38 +1,10 @@
 # Histórico de alterações
 
-## Não publicado
-
-- `--ficha`: ficha em linguagem simples de uma Região de Saúde; `--dados-hospitais` junta o arquivo do territorio-sus.
-- Cache versão 4: soma também os campos da ficha, sem registro individual (caches antigos são refeitos).
-- Esperança de vida ao mesmo tempo instável e implausível passa a ficar vazia (`suprimido_por="implausivel"`).
-
-## 0.17.0
-
-- `--tendencia` (e `--serie`): tendência anual da esperança de vida e das taxas, com IC 95%.
-- `--prematura`: probabilidade de morrer entre 30 e 70 anos (método OMS, ODS 3.4.1).
-- `--persistencia`: municípios persistentemente abaixo da esperança de vida do estado.
-- `--causa` com `--reducao`: redução parcial da causa, de 0 a 100%.
-- O relatório de território ganhou três seções; o nome do território é aceito sem acentos.
-- Nenhum indicador existente muda de valor.
-
-### Correções de integridade
-
-- Códigos de idade do SIM inválidos (unidades inexistentes ou fora dos limites) deixaram de contar como menores de 1 ano.
-- DBF, DBC e ZIP truncados ou incoerentes são recusados.
-- Cache com SHA-256 (versão 3); novas opções `atualizar=True` e `--atualizar`.
-- Pesos e população não finitos são recusados; taxa sem denominador fica vazia.
-- Tábua em que ninguém chega aos 15 anos deixou de quebrar; sem intervalo quando mais de 2,5% das simulações falham.
-- `instavel` passa a marcar intervalos de e0 mais largos que 5 anos, ou ausentes.
-- Listas do pacote conferidas por SHA-256; `morte_prematura` valida as simulações; `__version__` corrigida.
-
 ## 0.16.0
 
 - `--evitaveis`: mortes evitáveis pela Lista Brasileira (0-4 e 5-74 anos).
 - `--apvp`: anos potenciais de vida perdidos por grupo de causa.
 - `--relatorio --territorio`: relatório em Markdown de um território.
-- O cache é gravado de forma atômica; arquivo corrompido é baixado de novo uma vez; o tamanho do download por FTP é conferido; duas execuções no mesmo cache não se atrapalham.
-- Na linha de comando, erros previsíveis saem como uma frase em português, sem traceback, e o progresso dos downloads vai para o erro padrão.
-- Testes com internet são pulados com aviso sem acesso; CI também em Windows e Python 3.13.
 - Nenhum indicador existente muda de valor.
 
 ## 0.15.0 (comparação entre períodos e territórios)
