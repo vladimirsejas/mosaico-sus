@@ -1,5 +1,68 @@
 # Histórico de alterações
 
+## 0.16.0
+
+- `--evitaveis`: mortes evitáveis pela Lista Brasileira (0-4 e 5-74 anos).
+- `--apvp`: anos potenciais de vida perdidos por grupo de causa.
+- `--relatorio --territorio`: relatório em Markdown de um território.
+- Nenhum indicador existente muda de valor.
+
+## 0.15.0 (comparação entre períodos e territórios)
+
+Nenhum número das saídas anteriores muda.
+
+- Novo comando `python -m mosaico_sus.comparar`: diferença entre dois períodos, ou entre cada território e um de referência, com intervalo de 95% (MOVER, Zou e Donner, 2008), em CSV. Vale para `e0`, taxas e qualquer coluna com `_ic_inf` e `_ic_sup`.
+
+## 0.14.0 (nomes e Brasil inteiro)
+
+Nenhum número muda.
+
+- Os resultados por município e por UF ganharam a coluna `nome` (nome do município, do CADMUN, ou sigla da UF), logo depois de `codigo` (quem lê o CSV pela posição das colunas precisa ajustar; pelo nome da coluna, nada muda).
+- Na linha de comando, `--uf BR` pede as 27 UFs.
+
+## 0.13.0 (Regiões de Saúde)
+
+Os resultados dos níveis que já existiam não mudam. As fórmulas da tábua de vida e da decomposição de Arriaga não mudaram.
+
+- Novo nível `regiao_saude` na biblioteca e na linha de comando (`--nivel regiao_saude`): tábua de vida, taxas, qualidade do registro, urbanização, PIB per capita, estrutura etária e decomposição por causa. A análise espacial continua só por microrregião e recusa outros níveis com erro.
+- Novo módulo `regioes.py` e arquivo de dados `dados/regioes_saude.csv` (5.572 municípios, 439 regiões), copiado do territorio-sus. A lista coincide com a base territorial do DATASUS de junho de 2026 (`06-base_territorial_jun26.zip`); todos os anos são agregados por essa divisão.
+- Aviso quando há dados de municípios fora da lista (como "município ignorado").
+- `procedencia` registra a origem da lista quando o nível é `regiao_saude`.
+- `--decomposicao` com `--nivel brasil` ou `porte` agora recusa na linha de comando com mensagem clara.
+
+## 0.12.2 (município ignorado)
+
+- Correção de documentação: `decompor_por_causa` utiliza a decomposição padrão de Arriaga por idade e causa (Arriaga, 1989; Preston, Heuveline e Guillot, 2001). A descrição anterior que negava essa correspondência, registrada na versão 0.11.0, foi corrigida na documentação pela issue #15 e pelo commit `37cd68f`; as fórmulas e os resultados do método não foram alterados. A interpretação permanece descritiva, não causal.
+- O código "município ignorado" de cada UF no CADMUN (terminado em `0000`, como `350000`) aparecia como se fosse um município, sem população, nas saídas por município, e como uma microrregião inexistente (como `35000`). Agora não gera linha nesses dois níveis. Os óbitos continuam contados nos totais da UF e do Brasil.
+- `taxas`, nível `porte`: os óbitos de município ignorado entravam na menor classe de porte sem população correspondente, o que inflava a taxa dessa classe. Agora ficam fora das classes. Quem usou `porte` deve recalcular.
+
+## 0.12.1 (correções da auditoria e marcação de plausibilidade)
+
+Correções de defeitos da 0.12.0, cada um com teste de regressão. Quem usou `indices_desigualdade` com erros-padrão informados ou a análise espacial com valores constantes deve usar esta versão. A esperança de vida, as taxas, a decomposição de Arriaga e as demais saídas não mudam.
+
+- `desigualdade.indices_desigualdade`: com erros-padrão informados e 20 simulações ou mais, o `dp_corrigido` (nunca negativo) era sobrescrito por `2·dp − média simulada`, que chegou a −4,23 num caso reproduzido. O campo analítico agora é preservado. Os demais índices e intervalos não mudam.
+- `espacial.moran_global` com valores constantes devolvia I = NaN com p = 1/(permutações+1), isto é, parecia altamente significante; agora I e p são NaN. `espacial.lisa` com valores constantes levantava `ZeroDivisionError`; agora devolve NaN, quadrante "indefinido" e classe 0.
+- `espacial.vizinhos_da_malha` com arco inexistente: "torre" aceitava em silêncio e "rainha" lançava `IndexError`; agora `ValueError` com o arco e o total de arcos.
+- Documentação de `moran_global` e `lisa` restaurada. Refatoração sem mudança de comportamento em `territorio.agregar`.
+- Bateria de testes ampliada (de 292 para 558 mais os da plausibilidade; cobertura de linhas e ramificações de 91,6% para 98,5%), com decodificador PKWARE independente, ambiente SIM sintético e integração ponta a ponta. Relatório em `docs/RELATORIO_AUDITORIA_TESTES_EXPVIDA.md`, que também declara o que os testes não provam: a validação científica e com dados reais não foi feita.
+- Novo módulo `plausibilidade.py`: marca territórios com e0 implausível (acima de limites configuráveis ou com diferença entre sexos fora do razoável), o sinal típico de sub-registro de óbitos. Novo `--excluir` nos comandos de `desigualdade` para repetir a análise sem eles como teste de robustez.
+
+## 0.12.0 (novas fontes de dados e causas violentas)
+
+Nenhum resultado das versões anteriores muda. As novidades servem para estudos de violência por território: grupos de causa separados, qualidade do registro e covariáveis do IBGE.
+
+- Documentação (#15): `decompor_por_causa` passa a ser descrita como a decomposição de Arriaga por idade e causa (Arriaga, 1989; Preston, Heuveline e Guillot, 2001), que é o que o código já fazia; a ressalva de que o resultado é descritivo e não causal continua. Referências acrescentadas ao `paper.bib`. As fórmulas não mudaram.
+- Novos grupos de causa para a causa eliminada (`causa=` e `--causa`): `transporte` (V01-V99), `suicidios` (X60-X84), `agressoes` (X85-Y09) e `homicidios` (X85-Y09, Y22-Y24 e Y35, grupo composto por mais de um intervalo). Os grupos e intervalos que já existiam dão os mesmos resultados.
+- Novo módulo `decomposicao_territorial.py` e opção `--decomposicao`: diferença de e0 de cada território em relação à referência, decomposta por idade e por dez grupos de causa (Arriaga), com fechamento exato; igual a `decompor_por_causa` quando os grupos coincidem.
+- Novo módulo `desigualdade.py`: índices de desigualdade entre territórios (desvio-padrão, também corrigido do ruído, CV, Theil, quintis extremos, p90-p10) com intervalos por simulação; persistência e convergência entre períodos (Spearman, matriz de quintis, beta com correção da regressão à média, sigma); e parcela de cada causa na variância territorial de e0. Conferido contra SciPy e statsmodels e por simulação com resposta conhecida; testes em `test_desigualdade.py` e `test_decomposicao_territorial.py`.
+- Novo módulo `espacial.py`: índice de Moran global e LISA por microrregião, com vizinhança (rainha ou torre) tirada da malha de microrregiões do IBGE e inferência por permutação; também pela linha de comando (`python -m mosaico_sus.espacial`). Resultados conferidos contra o PySAL (esda); testes em `test_espacial.py`, incluindo teste de rede com a malha real.
+- Novo módulo `taxas.py` e opção `--taxa`: taxa bruta e taxa padronizada por idade (método direto, padrão Brasil 2010) de qualquer causa, por 100 mil, com intervalos de 95% de Garwood e de Dobson; novo nível `porte`, que agrupa os municípios por tamanho da população. Limites de Poisson conferidos contra o SciPy; testes em `test_taxas.py`.
+- Nova fonte de dados, o PIB dos Municípios do IBGE: módulo `covariaveis.py` e opções `--pib` e `--estrutura-etaria`, com PIB per capita por território e período (2002 em diante, também relativo ao Brasil) e proporção da população e dos homens de 15 a 29 anos (POPSVS). Testes em `test_covariaveis.py`, incluindo teste de rede que confere o PIB de Rio Claro (SP) em 2010 e 2021 com o IBGE.
+- Nova fonte de dados, os Censos Demográficos do IBGE: módulo `censo.py` e opção `--urbanizacao`, com população total, urbana e rural e proporção urbana de 2000, 2010 e 2022 (SIDRA, tabelas 202 e 9923) por município, microrregião, UF ou Brasil. Testes em `test_censo.py`, incluindo um teste de rede que confere Rio Claro (SP) com os valores publicados pelo IBGE.
+- Novo módulo `qualidade.py` e opção `--qualidade`: proporção de óbitos com causa mal definida (R00-R99) e de intenção indeterminada (Y10-Y34, e de arma de fogo Y22-Y24) entre as causas externas, por território, período e sexo, com intervalo de 95% de Wilson (conferido contra o statsmodels). Nenhum resultado existente muda; testes em `test_qualidade.py`.
+- Cache agregado: do SIM e do POPSVS, o cache passa a guardar só as contagens somadas (subpasta `agregado`, JSON comprimido) e apaga o arquivo bruto baixado depois de lido; arquivos brutos que já estavam no cache são mantidos e usados. O Brasil inteiro em muitos anos cabe em poucos megabytes e cada arquivo é baixado uma única vez para qualquer causa. Resultados idênticos aos de antes (176 combinações de causa, sexo e nível comparadas com a versão anterior; testes em `test_cache_agregado.py`).
+- Novo teste `test_arriaga_por_causa_referencia.py`: compara a decomposição por causa com a decomposição contínua de Horiuchi, Wilmoth e Pletcher (2008), calculada de forma independente sobre a mesma tábua de vida.
+
 ## 0.11.0 (correções da auditoria científica)
 
 **Mudança de comportamento:** períodos incompletos deixam de ser calculados por padrão.

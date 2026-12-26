@@ -2,8 +2,10 @@
 
 import ftplib
 import io
+import math
 import time
 import zipfile
+import zlib
 from collections import defaultdict
 
 from .dbc import dbc_para_dbf, ler_dbf
@@ -13,6 +15,30 @@ SERVIDOR = "ftp.datasus.gov.br"
 CAMINHO_POP = "/dissemin/publicos/IBGE/POPSVS/POPSBR%02d.zip"
 CAMINHO_SIM = "/dissemin/publicos/SIM/CID10/DORES/DO%s%d.dbc"
 CAMINHO_CADMUN = "/dissemin/publicos/SIM/CID10/TABELAS/CADMUN.DBF"
+
+
+class ErroDownload(RuntimeError):
+    """Um servidor público não respondeu ou entregou o arquivo incompleto."""
+
+
+class ErroSemDados(RuntimeError):
+    """O arquivo pedido não existe no servidor."""
+
+
+def _tamanho_remoto(ftp, caminho):
+    """Tamanho do arquivo no servidor; None se o servidor não informar."""
+    try:
+        ftp.voidcmd("TYPE I")
+        tamanho = ftp.size(caminho)
+    except ftplib.error_perm:
+        return None
+    return tamanho if isinstance(tamanho, int) else None
+
+
+def conferir_dbf(dbf):
+    """Devolve o DBF; ValueError se cabeçalho e conteúdo não baterem (ver ler_dbf)."""
+    ler_dbf(dbf)
+    return dbf
 
 
 def baixar(caminho, timeout=300, tentativas=4, espera_base=5):
@@ -29,7 +55,11 @@ def baixar(caminho, timeout=300, tentativas=4, espera_base=5):
             ftp.login()
             ftp.set_pasv(True)
             buffer = io.BytesIO()
+            esperado = _tamanho_remoto(ftp, caminho)
             ftp.retrbinary("RETR " + caminho, buffer.write)
+            recebido = len(buffer.getvalue())
+            if esperado is not None and recebido != esperado:
+                raise OSError("download incompleto: %d de %d bytes" % (recebido, esperado))
             ftp.quit()
             return buffer.getvalue()
         except Exception as erro:
@@ -49,20 +79,37 @@ def baixar(caminho, timeout=300, tentativas=4, espera_base=5):
             if tentativa < tentativas:
                 time.sleep(espera_base * tentativa
                 )
-    raise RuntimeError(
+    raise ErroDownload(
         "Falha ao baixar %s após %d tentativas: %s"
         % (caminho, tentativas, ultimo_erro)
     ) from ultimo_erro
 
 
-def _grupo_bytes(idade_bytes):
-    """Converte a idade codificada no SIM em grupo etário."""
-    texto = idade_bytes.decode("latin-1").strip()
-    if len(texto) != 3 or not texto.isdigit() or texto[0] == "9":
+# Limites do subcampo de quantidade nas unidades menores que 1 ano: 0 minutos,
+# 1 horas (até 59 porque o layout publicado chama a unidade 1 de minutos),
+# 2 dias (ou horas, no layout), 3 meses.
+_LIMITES_MENOR_DE_1 = {"0": (1, 59), "1": (0, 59), "2": (0, 29), "3": (0, 11)}
+
+
+def _idade_em_anos(texto):
+    """Anos completos de um código IDADE do SIM; None se ignorado ou inválido."""
+    if len(texto) != 3 or any(c not in "0123456789" for c in texto):
         return None
     unidade, valor = texto[0], int(texto[1:])
-    anos = valor if unidade == "4" else (100 + valor if unidade == "5" else 0)
-    return grupo_da_idade(anos)
+    if unidade == "4":
+        return valor
+    if unidade == "5":
+        return 100 + valor
+    limites = _LIMITES_MENOR_DE_1.get(unidade)
+    if limites is None or not limites[0] <= valor <= limites[1]:
+        return None
+    return 0
+
+
+def _grupo_bytes(idade_bytes):
+    """Converte a idade codificada no SIM em grupo etário."""
+    anos = _idade_em_anos(idade_bytes.decode("latin-1").strip())
+    return None if anos is None else grupo_da_idade(anos)
 
 
 def contar_obitos(dbf, preservar_causa=False, tamanho_causa=3):
@@ -116,11 +163,14 @@ def contar_obitos(dbf, preservar_causa=False, tamanho_causa=3):
 
 def ler_populacao(zip_bytes):
     """Lê o ZIP do POPSVS e soma população por município, sexo e faixa etária."""
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as arquivo:
-        nomes = [n for n in arquivo.namelist() if n.lower().endswith(".dbf")]
-        if not nomes:
-            raise ValueError("ZIP do POPSVS não contém DBF")
-        dados = arquivo.read(nomes[0])
+    try:
+        with zipfile.ZipFile(io.BytesIO(zip_bytes)) as arquivo:
+            nomes = [n for n in arquivo.namelist() if n.lower().endswith(".dbf")]
+            if not nomes:
+                raise ValueError("ZIP do POPSVS não contém DBF")
+            dados = arquivo.read(nomes[0])
+    except (zipfile.BadZipFile, zlib.error, EOFError) as erro:
+        raise ValueError("arquivo ZIP do POPSVS incompleto ou corrompido: %s" % erro) from erro
     n_reg, tam_cab, tam_reg, colunas = ler_dbf(dados)
     pos = {nome: (inicio, fim) for nome, inicio, fim in colunas}
     obrigatorios = ("COD_MUN", "SEXO", "IDADE", "POP")
@@ -141,6 +191,8 @@ def ler_populacao(zip_bytes):
         pessoas = float(campo("POP").replace(",", "."))
         if pessoas < 0:
             raise ValueError("população não pode ser negativa")
+        if not math.isfinite(pessoas):
+            raise ValueError("população não é um número finito: %r" % campo("POP"))
         pop[(municipio, sexo)][grupo_da_idade(idade)] += pessoas
     return dict(pop)
 
@@ -162,4 +214,9 @@ def ler_cadmun(dbf):
         municipio = campo("MUNCOD")[:6]
         if municipio.isdigit():
             cadastro[municipio] = {"micro": campo("MICROCOD"), "uf": campo("UFCOD")}
+            if "MUNNOME" in pos:
+                # MUNNOME usa a página de código 850 (acentos); os demais campos são ASCII.
+                nome = registro[pos["MUNNOME"][0]:pos["MUNNOME"][1]].decode("cp850").strip()
+                if nome:
+                    cadastro[municipio]["nome"] = nome
     return cadastro

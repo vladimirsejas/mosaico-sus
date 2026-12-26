@@ -1,9 +1,11 @@
-"""Agregação de indicadores por município, microrregião, UF e Brasil."""
+"""Agregação de indicadores por município, microrregião, região de saúde, UF e Brasil."""
 
 import warnings
 from collections import defaultdict
 
 from .idades import NG
+from .plausibilidade import DIFERENCA_MAXIMA, LIMITE_HOMENS, LIMITE_MULHERES
+from .regioes import avisar_sem_regiao, regiao_do_municipio
 from .tabua import tabua_de_vida
 from .incerteza import intervalo_causa, intervalo_e0
 
@@ -16,15 +18,20 @@ PERIODOS = {
     "2022-2024": (2022, 2023, 2024),
 }
 LIMITE_INSTAVEL = 100
+# Intervalo de 95% de e0 mais largo que isto (em anos), ou sem intervalo, também
+# marca a linha como instável. É uma convenção do pacote, não um padrão validado.
+LARGURA_INSTAVEL = 5.0
 SIMULACOES = 200
 SEMENTE = 20261124
-# Com menos de 20 simulações válidas, intervalo_95 devolve NaN.
+# Com menos de 20 simulações o intervalo não é calculado.
 MINIMO_SIMULACOES = 20
 PERIODOS_INCOMPLETOS = ("excluir", "incluir")
 CAMPOS_CAUSA = (
     "e0_sem_causa", "ganho_e0", "e0_sem_causa_ic_inf", "e0_sem_causa_ic_sup",
     "ganho_e0_ic_inf", "ganho_e0_ic_sup",
 )
+CAMPOS_CENARIO = {campo: campo.replace("e0_sem_causa", "e0_cenario")
+                  .replace("ganho_e0", "ganho_e0_cenario") for campo in CAMPOS_CAUSA}
 
 
 def _somar(destino, origem):
@@ -114,15 +121,57 @@ def periodos_incompletos_dos_anos(anos):
     return saida
 
 
+def _municipio_ignorado(municipio):
+    """True para o código "município ignorado" de uma UF (ex.: 350000 em SP)."""
+    return municipio.endswith("0000")
+
+
 def _unidade(municipio, cadastro, nivel):
+    """Território do município no nível pedido; None quando não se aplica.
+
+    O CADMUN lista um "município ignorado" por UF. Ele não é um território,
+    então não gera linha de município nem de microrregião; os óbitos com esse
+    código continuam contados nos totais da UF e do Brasil.
+    """
+    if nivel in ("municipio", "microrregiao") and _municipio_ignorado(municipio):
+        return None
     if nivel == "municipio":
         return municipio
     item = cadastro.get(municipio, {})
     if nivel == "microrregiao":
         return item.get("micro") or None
+    if nivel == "regiao_saude":
+        # Lista própria do pacote; "município ignorado" não está nela (o de DF, 530000, está).
+        return regiao_do_municipio(municipio)
     if nivel == "uf":
         return item.get("uf") or None
     return "BR"
+
+
+SIGLAS_UF = {
+    "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA", "16": "AP", "17": "TO",
+    "21": "MA", "22": "PI", "23": "CE", "24": "RN", "25": "PB", "26": "PE", "27": "AL",
+    "28": "SE", "29": "BA", "31": "MG", "32": "ES", "33": "RJ", "35": "SP", "41": "PR",
+    "42": "SC", "43": "RS", "50": "MS", "51": "MT", "52": "GO", "53": "DF",
+}
+
+
+def _identificacao(nivel, unidade, cadastro):
+    """Primeiras colunas de cada linha: nível, código e, quando se conhece, o nome.
+
+    O nome vem do CADMUN nos municípios e é a sigla nas UFs. Nos outros níveis
+    não há coluna nova (em regiao_saude o próprio código já é o nome).
+    """
+    colunas = {"nivel": nivel, "codigo": unidade}
+    if nivel == "municipio":
+        nome = cadastro.get(unidade, {}).get("nome")
+    elif nivel == "uf":
+        nome = SIGLAS_UF.get(unidade)
+    else:
+        nome = None
+    if nome:
+        colunas["nome"] = nome
+    return colunas
 
 
 def _juntar_sexos(dados):
@@ -133,8 +182,42 @@ def _juntar_sexos(dados):
     return junto
 
 
+def _esvaziar_implausiveis(linhas):
+    """Apaga a esperança de vida que é ao mesmo tempo instável e implausível.
+
+    Os limites são os de plausibilidade.py; a linha ganha
+    suprimido_por="implausivel".
+    """
+    marcadas = set()
+    pares = {}
+    for i, l in enumerate(linhas):
+        if l.get("e0") is None:
+            continue
+        sexo = l["sexo"]
+        limite = {"1": LIMITE_HOMENS, "2": LIMITE_MULHERES}.get(
+            sexo, (LIMITE_HOMENS + LIMITE_MULHERES) / 2)
+        if l["e0"] > limite:
+            marcadas.add(i)
+        pares.setdefault((l["codigo"], l["periodo"]), {})[sexo] = i
+    for par in pares.values():
+        if "1" in par and "2" in par:
+            diferenca = linhas[par["2"]]["e0"] - linhas[par["1"]]["e0"]
+            if diferenca < 0 or diferenca > DIFERENCA_MAXIMA:
+                marcadas.update((par["1"], par["2"]))
+    for i in marcadas:
+        l = linhas[i]
+        if not l["instavel"]:
+            continue
+        for campo in ("e0", "e0_80", "e15", "e40", "e60", "e0_ic_inf", "e0_ic_sup",
+                      "e0_cenario", "ganho_e0_cenario") + CAMPOS_CAUSA:
+            if campo in l:
+                l[campo] = None
+        l["suprimido_por"] = "implausivel"
+    return linhas
+
+
 def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sexos=False,
-            periodos_incompletos="excluir", simulacoes=SIMULACOES):
+            periodos_incompletos="excluir", simulacoes=SIMULACOES, reducao=None):
     """Agrega óbitos e população por território e período e calcula indicadores.
 
     contagens aceita chaves (município, sexo, grupo) ou
@@ -158,24 +241,33 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
     Em ambos os casos, linhas com dados anuais trazem anos_periodo (anos
     efetivamente somados) e periodo_completo.
 
+    reducao (0 a 1, só com contagens_causa) troca a causa eliminada por um
+    cenário de redução parcial; as colunas passam a ser reducao_percentual,
+    e0_cenario e ganho_e0_cenario (com os intervalos).
+
     simulacoes é o número de sorteios de Poisson dos intervalos de 95%
     (padrão SIMULACOES = 200, com semente fixa SEMENTE).
     """
-    if nivel not in ("municipio", "microrregiao", "uf", "brasil"):
+    if nivel not in ("municipio", "microrregiao", "regiao_saude", "uf", "brasil"):
         raise ValueError("nível territorial inválido")
     validar_periodos_incompletos(periodos_incompletos)
     simulacoes = validar_simulacoes(simulacoes)
     mortes, pessoas, anos, anual = _normalizar(contagens, populacao)
     if ambos_sexos:
         mortes, pessoas = _juntar_sexos(mortes), _juntar_sexos(pessoas)
+    if nivel == "regiao_saude":
+        por_municipio = defaultdict(int)
+        for (_ano, municipio, _sexo), valores in mortes.items():
+            por_municipio[municipio] += sum(valores)
+        avisar_sem_regiao(nivel, set(por_municipio) | {chave[1] for chave in pessoas},
+                          por_municipio)
     periodos, incompletos = _periodos_disponiveis(anos, anual, periodos_incompletos)
     if incompletos and periodos_incompletos == "excluir":
         descricao = "; ".join("%s (anos presentes: %s)" % (nome, ", ".join(map(str, usados)))
                               for nome, usados in incompletos)
-        if periodos_incompletos == "excluir":
-            warnings.warn("períodos incompletos não calculados: " + descricao
-                          + ". Use periodos_incompletos='incluir' para calculá-los "
-                          "com os anos disponíveis.", UserWarning, stacklevel=2)
+        warnings.warn("períodos incompletos não calculados: " + descricao
+                      + ". Use periodos_incompletos='incluir' para calculá-los "
+                      "com os anos disponíveis.", UserWarning, stacklevel=2)
     if contagens_causa is not None:
         mortes_causa = _normalizar(contagens_causa, {})[0]
         if ambos_sexos:
@@ -205,7 +297,7 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
             py = p_unidade[(unidade, sexo)]
             total_obitos = sum(d)
             linha = {
-                "nivel": nivel, "codigo": unidade, "periodo": periodo, "sexo": sexo,
+                **_identificacao(nivel, unidade, cadmun), "periodo": periodo, "sexo": sexo,
                 "obitos": total_obitos, "pessoas_ano": sum(py),
                 "instavel": total_obitos < LIMITE_INSTAVEL,
             }
@@ -221,9 +313,14 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
                 if ic is not None:
                     linha["e0_ic_inf"] = ic["inferior"]
                     linha["e0_ic_sup"] = ic["superior"]
+                    largura = (None if ic["superior"] is None
+                               else ic["superior"] - ic["inferior"])
+                    if largura is None or largura > LARGURA_INSTAVEL:
+                        linha["instavel"] = True
                 if contagens_causa is not None:
                     sc = intervalo_causa(c_unidade[(unidade, sexo)], d, py, sexo,
-                                         simulacoes=simulacoes, semente=SEMENTE)
+                                         simulacoes=simulacoes, semente=SEMENTE,
+                                         reducao=1.0 if reducao is None else reducao)
                     for campo in CAMPOS_CAUSA:
                         linha[campo] = sc[campo] if sc is not None else None
             else:
@@ -234,5 +331,10 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
                 if contagens_causa is not None:
                     for campo in CAMPOS_CAUSA:
                         linha[campo] = None
+            if reducao is not None and contagens_causa is not None:
+                # Redução parcial não é "sem a causa": as colunas mudam de nome.
+                linha["reducao_percentual"] = round(100 * reducao, 6)
+                for campo in CAMPOS_CAUSA:
+                    linha[CAMPOS_CENARIO[campo]] = linha.pop(campo)
             resultado.append(linha)
     return resultado

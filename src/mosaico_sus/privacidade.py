@@ -16,6 +16,8 @@ def suprimir(resultados, minimo_obitos=MINIMO_OBITOS, minimo_populacao=MINIMO_PO
         "e0_ic_inf", "e0_ic_sup", "e0_80_ic_inf", "e0_80_ic_sup",
         "e0_sem_causa", "ganho_e0", "e0_sem_causa_ic_inf", "e0_sem_causa_ic_sup",
         "ganho_e0_ic_inf", "ganho_e0_ic_sup",
+        "e0_cenario", "ganho_e0_cenario", "e0_cenario_ic_inf", "e0_cenario_ic_sup",
+        "ganho_e0_cenario_ic_inf", "ganho_e0_cenario_ic_sup",
     )
     saida = []
     for original in resultados:

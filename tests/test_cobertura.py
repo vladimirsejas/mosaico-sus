@@ -28,3 +28,25 @@ def test_aviso_nao_muda_resultado_nem_levanta_erro(monkeypatch, tmp_path):
         igual = exp.expectativa_de_vida("AC", "2015", "municipio", "1", pasta_cache=tmp_path, periodos_incompletos="incluir")
     assert igual == limpo
     assert any("cobertura: teste" in str(x.message) for x in w)
+
+
+def test_ausencia_e_cobertura_baixa_de_populacao_e_obitos():
+    avisos = verificar_cobertura(
+        [2020, 2021], 10,
+        {2020: {"a", "b"}, 2021: set()},
+        {2020: {"a", "b", "c"}, 2021: set()},
+        limite=0.5,
+    )
+    texto = " | ".join(avisos)
+    assert "óbitos em só 2 de 10" in texto
+    assert "população em só 3 de 10" in texto
+    assert "ano 2021 sem nenhum óbito" in texto
+    assert "ano 2021 sem população" in texto
+
+
+def test_sem_municipios_esperados_nao_calcula_proporcao_de_cobertura():
+    assert verificar_cobertura([2020], 0, {2020: {"a"}}, {2020: {"a"}}) == []
+
+
+def test_limite_zero_nao_avisa_para_conjuntos_nao_vazios():
+    assert verificar_cobertura([2020], 10, {2020: {"a"}}, {2020: {"a"}}, limite=0) == []
