@@ -33,9 +33,9 @@ def intervalo_da_causa(causa):
     Grupos compostos (como "homicidios") têm mais de um intervalo: use
     intervalos_da_causa para eles.
     """
-    if causa in CAUSAS:
+    if isinstance(causa, str) and causa in CAUSAS:
         return CAUSAS[causa]
-    if causa in GRUPOS_COMPOSTOS:
+    if isinstance(causa, str) and causa in GRUPOS_COMPOSTOS:
         raise ValueError(
             "%r reúne mais de um intervalo; use intervalos_da_causa" % (causa,)
         )
@@ -52,9 +52,24 @@ def intervalo_da_causa(causa):
 
 def intervalos_da_causa(causa):
     """Devolve a lista de intervalos (inicio, fim) de um grupo ou intervalo."""
-    if causa in GRUPOS_COMPOSTOS:
+    if isinstance(causa, str) and causa in GRUPOS_COMPOSTOS:
         return list(GRUPOS_COMPOSTOS[causa])
-    return [intervalo_da_causa(causa)]
+    if isinstance(causa, (list, tuple)) and causa and all(
+        isinstance(item, (list, tuple)) and len(item) == 2 for item in causa
+    ):
+        intervalos = []
+        for inicio, fim in causa:
+            inicio, fim = str(inicio).upper(), str(fim).upper()
+            if (len(inicio) != 3 or len(fim) != 3 or inicio > fim
+                    or not _PREFIXO.match(inicio) or not _PREFIXO.match(fim)):
+                raise ValueError("intervalo CID-10 inválido: %r-%r" % (inicio, fim))
+            intervalos.append((inicio, fim))
+        ordenados = sorted(intervalos)
+        for anterior, atual in zip(ordenados, ordenados[1:]):
+            if atual[0] <= anterior[1]:
+                raise ValueError("intervalos CID-10 sobrepostos em grupo composto")
+        return tuple(intervalos)
+    return (intervalo_da_causa(causa),)
 
 
 _PREFIXO = re.compile(r"^[A-Z]\d{2,3}$")
@@ -67,7 +82,7 @@ def prefixo_da_causa(causa):
     'B34' pega B340 a B349 e 'B342' pega só B342.
     """
     texto = str(causa).strip().upper()
-    if causa not in CAUSAS and causa not in GRUPOS_COMPOSTOS and _PREFIXO.match(texto):
+    if isinstance(causa, str) and causa not in CAUSAS and causa not in GRUPOS_COMPOSTOS and _PREFIXO.match(texto):
         return texto
     return None
 
