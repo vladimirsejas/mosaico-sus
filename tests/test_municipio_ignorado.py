@@ -27,7 +27,7 @@ def test_porte_nao_recebe_municipio_ignorado(monkeypatch, tmp_path):
 
     populacao = {("354390", "1"): [1000.0] * NG}
     contagens = {("354390", "1", 10, "I219"): 50, ("350000", "1", 10, "I219"): 7}
-    monkeypatch.setattr(taxas, "ler_cadmun", lambda dbf: CADASTRO)
+    monkeypatch.setattr(exp, "_cadastro", lambda cache: CADASTRO)
     monkeypatch.setattr(exp, "_ler_cache", lambda caminho, cache: b"")
     monkeypatch.setattr(exp, "_populacao_do_ano", lambda caminho, cache: populacao)
     monkeypatch.setattr(exp, "_contagens_sim", lambda caminho, cache: (contagens, {}, True))

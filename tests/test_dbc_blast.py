@@ -254,14 +254,14 @@ def test_dbc_com_cabecalho_maior_que_o_arquivo_e_rejeitado():
 
 
 def test_dbc_menor_que_o_cabecalho_minimo_levanta_erro_de_estrutura():
-    with pytest.raises(struct.error):
+    with pytest.raises(ValueError, match="DBC"):
         dbc.dbc_para_dbf(b"\x03\x00\x00")
 
 
 # ---------------------------------------------------------------- DBF malformado
 
 def test_ler_dbf_rejeita_cabecalho_curto():
-    with pytest.raises(struct.error):
+    with pytest.raises(ValueError, match="DBF"):
         dbc.ler_dbf(b"\x03" * 6)
 
 
@@ -274,10 +274,10 @@ def test_ler_dbf_com_varios_campos_calcula_posicoes_e_tamanho_do_registro():
     assert registro[3:8] == b"00042"
 
 
-def test_ler_dbf_sem_terminador_de_descritores_levanta_indexerror():
+def test_ler_dbf_sem_terminador_de_descritores_da_erro_claro():
     dbf = dbf_minimo([("A", "C", 2)], [])
     cortado = dbf[:40]  # termina no meio do descritor, antes de 0x0D
-    with pytest.raises(IndexError):
+    with pytest.raises(ValueError, match="DBF"):
         dbc.ler_dbf(cortado)
 
 

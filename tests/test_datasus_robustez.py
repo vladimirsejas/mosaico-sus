@@ -71,7 +71,7 @@ def test_erros_permanentes_que_nao_sao_550_sao_repetidos_e_depois_falham(mensage
 # ---------------------------------------------------------------- idade do SIM
 
 @pytest.mark.parametrize("codigo,grupo", [
-    (b"000", 0), (b"130", 0), (b"230", 0), (b"330", 0), (b"399", 0),       # minutos, horas, dias, meses
+    (b"001", 0), (b"130", 0), (b"229", 0), (b"311", 0),                    # minutos, horas, dias, meses
     (b"400", 0), (b"401", 1), (b"404", 1), (b"405", 2), (b"409", 2), (b"410", 3), (b"479", 16),
     (b"480", 17), (b"499", 17), (b"500", 17), (b"501", 17),              # 80+ e centenários
 ])
@@ -79,7 +79,8 @@ def test_codigo_de_idade_para_grupo(codigo, grupo):
     assert datasus._grupo_bytes(codigo) == grupo
 
 
-@pytest.mark.parametrize("codigo", [b"999", b"900", b"40", b"4000", b"4a0", b"", b"   ", b"-40", b"4.0"])
+@pytest.mark.parametrize("codigo", [b"999", b"900", b"40", b"4000", b"4a0", b"", b"   ", b"-40", b"4.0",
+                                    b"000", b"230", b"330", b"399", b"612"])
 def test_codigo_de_idade_invalido_ou_ignorado_vira_none(codigo):
     assert datasus._grupo_bytes(codigo) is None
 
@@ -96,7 +97,7 @@ def test_campos_obrigatorios_ausentes_no_sim():
         datasus.contar_obitos(dbf)
 
 
-def test_registros_apagados_e_truncados_nao_entram_nem_na_contagem_de_lidos():
+def test_registros_apagados_nao_entram_e_arquivo_truncado_e_recusado():
     dbf = bytearray(sim([("1", "400", "120001", "I219"), ("2", "405", "120001", "C349"),
                          ("1", "410", "120001", "J189")]))
     n, tam_cab, tam_reg, _ = datasus.ler_dbf(bytes(dbf))
@@ -105,8 +106,8 @@ def test_registros_apagados_e_truncados_nao_entram_nem_na_contagem_de_lidos():
     assert contagens == {("120001", "1", 0): 1, ("120001", "1", 3): 1}
     assert ignorados == {"total": 2, "sexo": 0, "idade": 0, "municipio": 0}
     truncado = bytes(dbf[:tam_cab + 2 * tam_reg + 3])  # o terceiro registro fica incompleto
-    contagens, ignorados = datasus.contar_obitos(truncado)
-    assert contagens == {("120001", "1", 0): 1} and ignorados["total"] == 1
+    with pytest.raises(ValueError, match="incompleto"):
+        datasus.contar_obitos(truncado)
 
 
 def test_motivos_de_descarte_sao_contados_na_ordem_sexo_idade_municipio():
@@ -192,7 +193,8 @@ def test_populacao_ignora_sexo_invalido_municipio_nao_numerico_e_registros_apaga
     pop = datasus.ler_populacao(zip_de(bytes(dbf)))
     assert set(pop) == {("120001", "1")} and pop[("120001", "1")][3] == 5
     truncado = bytes(dbf[:tam_cab + tam_reg + 2])
-    assert datasus.ler_populacao(zip_de(truncado))[("120001", "1")][3] == 5
+    with pytest.raises(ValueError, match="incompleto"):
+        datasus.ler_populacao(zip_de(truncado))
 
 
 def test_populacao_negativa_e_rejeitada():
@@ -209,7 +211,7 @@ def test_populacao_com_zip_sem_dbf_ou_sem_campos():
     sem_pop = dbf_minimo([("COD_MUN", "C", 6), ("SEXO", "C", 1), ("IDADE", "N", 3)], [("120001", "1", "010")])
     with pytest.raises(ValueError, match="POPSVS sem os campos"):
         datasus.ler_populacao(zip_de(sem_pop))
-    with pytest.raises(zipfile.BadZipFile):
+    with pytest.raises(ValueError, match="ZIP"):
         datasus.ler_populacao(b"isto nao e um zip")
 
 
@@ -235,7 +237,8 @@ def test_cadmun_ignora_nao_numericos_apagados_e_trunca_para_seis_digitos():
     dbf[tam_cab + 3 * tam_reg] = ord("*")
     assert datasus.ler_cadmun(bytes(dbf)) == {"120001": {"micro": "12001", "uf": "12"},
                                               "355030": {"micro": "35061", "uf": "35"}}
-    assert datasus.ler_cadmun(bytes(dbf[:tam_cab + tam_reg + 4])) == {"120001": {"micro": "12001", "uf": "12"}}
+    with pytest.raises(ValueError, match="incompleto"):
+        datasus.ler_cadmun(bytes(dbf[:tam_cab + tam_reg + 4]))
 
 
 def test_cadmun_sem_campos_necessarios_e_micro_em_branco():

@@ -9,6 +9,8 @@ ROTULOS = ["0", "1-4"] + ["%d-%d" % (a, a + 4) for a in range(5, 80, 5)] + ["80+
 
 
 def grupo_da_idade(anos):
+    if not anos >= 0:
+        raise ValueError("idade inválida: %r" % (anos,))
     if anos >= 80:
         return NG - 1
     if anos == 0:

@@ -9,7 +9,7 @@ description = "Indicadores territoriais de saúde a partir de dados públicos do
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
-authors = [{name = "vladimirsejas"}]
+authors = [{name = "Vladimir Queiroz Sejas"}]
 dependencies = []
 
 [project.optional-dependencies]
@@ -22,7 +22,8 @@ where = ["src"]
 mosaico_sus = ["dados/*.csv"]
 
 [tool.pytest.ini_options]
-markers = ["rede: teste que depende de acesso à rede"]
+markers = ["rede: teste que depende de acesso à rede (pulado sem acesso)"]
+addopts = "-rs"
 
 [tool.coverage.run]
 source = ["mosaico_sus"]

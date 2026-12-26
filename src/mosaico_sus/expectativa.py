@@ -2,23 +2,31 @@
 
 import csv
 import gzip
+import hashlib
 import json
-import os
+import logging
 import tempfile
 import warnings
+import zlib
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import date
 from pathlib import Path
 
+from .arquivos import gravar_atomico
 from .datasus import (
     CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, SERVIDOR, baixar, contar_obitos,
-    dbc_para_dbf, ler_cadmun, ler_populacao,
+    ErroSemDados, conferir_dbf, dbc_para_dbf, ler_cadmun, ler_populacao,
 )
 from .cobertura import verificar_cobertura
 from .causas import filtrar_por_causa, tamanho_da_causa, validar_causa
+from .perfil import contar_perfil
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO, suprimir
 from .regioes import NIVEL as NIVEL_REGIAO, ORIGEM as ORIGEM_REGIOES
 from .territorio import (
     SEMENTE, SIMULACOES, agregar, periodos_incompletos_dos_anos,
     validar_periodos_incompletos, validar_simulacoes,
+    _esvaziar_implausiveis,
 )
 
 COD_UF = {
@@ -38,8 +46,15 @@ def _anos(valor):
     if isinstance(valor, str):
         partes = valor.split("-", 1)
         if len(partes) == 2:
-            return tuple(range(int(partes[0]), int(partes[1]) + 1))
-        return (int(valor),)
+            faixa = partes
+        else:
+            faixa = [valor, valor]
+        try:
+            inicio, fim = int(faixa[0]), int(faixa[1])
+        except ValueError:
+            raise ValueError("anos inválidos: %r (escreva um ano, como 2019, ou uma faixa, "
+                             "como 2015-2019)" % valor)
+        return tuple(range(inicio, fim + 1))
     anos = tuple(int(x) for x in valor)
     repetidos = sorted({a for a in anos if anos.count(a) > 1})
     if repetidos:
@@ -68,22 +83,132 @@ def _registrar_descarte(resumo, uf, ano, ignorados, fora):
         resumo[campo] += item[campo]
 
 
+_PROGRESSO = logging.getLogger("mosaico_sus.progresso")
+
+
+def _descricao(caminho):
+    """Nome legível de um arquivo do DATASUS, para as mensagens de progresso."""
+    nome = caminho.rsplit("/", 1)[-1]
+    if nome.startswith("DO") and len(nome) == 12:
+        return "óbitos (SIM) %s %s" % (nome[2:4], nome[4:8])
+    if nome.startswith("POPSBR"):
+        return "população 20%s" % nome[6:8]
+    if nome == "CADMUN.DBF":
+        return "cadastro de municípios"
+    return nome
+
+
+# Arquivos já atualizados nesta execução; None quando não se pediu atualização.
+_ATUALIZADOS = ContextVar("mosaico_sus_atualizados", default=None)
+
+
+@contextmanager
+def atualizando(ligado=True):
+    """Dentro deste bloco, cada arquivo do cache é baixado de novo (uma vez).
+
+    Vale para todas as funções do pacote que usam o cache. Se o download
+    falhar, há erro: a cópia antiga não é usada no lugar.
+    """
+    atual = _ATUALIZADOS.get()
+    token = _ATUALIZADOS.set(set() if ligado and atual is None else atual)
+    try:
+        yield
+    finally:
+        _ATUALIZADOS.reset(token)
+
+
+def _ligar_atualizacao():
+    """Para a linha de comando, dentro de um bloco atualizando(False)."""
+    if _ATUALIZADOS.get() is None:
+        _ATUALIZADOS.set(set())
+
+
+def _pedir_atualizacao(destino):
+    feitos = _ATUALIZADOS.get()
+    return feitos is not None and str(destino) not in feitos
+
+
+def _marcar_atualizado(destino):
+    feitos = _ATUALIZADOS.get()
+    if feitos is not None:
+        feitos.add(str(destino))
+
+
+def _resumo(bruto):
+    return {"tamanho": len(bruto), "sha256": hashlib.sha256(bruto).hexdigest()}
+
+
+def _registro_de(destino):
+    """Arquivo que guarda tamanho, SHA-256 e data de um download."""
+    return destino.with_name(destino.name + ".sha256")
+
+
+def _confere_registro(destino, bruto):
+    """False se o arquivo não é o que foi baixado. Sem registro, não há o que conferir."""
+    try:
+        registro = json.loads(_registro_de(destino).read_text(encoding="utf-8"))
+        esperado = {"tamanho": registro["tamanho"], "sha256": registro["sha256"]}
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return esperado == _resumo(bruto)
+
+
+def _baixar_e_gravar(caminho, destino):
+    _PROGRESSO.info("Baixando %s...", _descricao(caminho))
+    bruto = baixar(caminho)
+    if bruto is None:
+        raise ErroSemDados("arquivo não encontrado no DATASUS: %s (%s)"
+                           % (caminho, _descricao(caminho)))
+    gravar_atomico(destino, bruto)
+    registro = dict(_resumo(bruto), baixado_em=date.today().isoformat(), origem=caminho)
+    gravar_atomico(_registro_de(destino), json.dumps(registro).encode("utf-8"))
+    _marcar_atualizado(destino)
+    return bruto
+
+
 def _ler_cache(caminho, cache):
     """Lê arquivo do cache ou baixa e grava fora do repositório."""
     destino = cache / caminho.rsplit("/", 1)[-1]
-    if destino.exists():
-        return destino.read_bytes()
-    bruto = baixar(caminho)
-    if bruto is None:
-        raise RuntimeError("arquivo não encontrado no DATASUS: " + caminho)
-    destino.write_bytes(bruto)
+    if _pedir_atualizacao(destino):
+        return _baixar_e_gravar(caminho, destino)
+    try:
+        bruto = destino.read_bytes()
+    except (FileNotFoundError, PermissionError):
+        # PermissionError: no Windows, outra execução está apagando ou trocando o arquivo.
+        return _baixar_e_gravar(caminho, destino)
+    if not _confere_registro(destino, bruto):
+        _PROGRESSO.info("Arquivo do cache alterado ou incompleto: %s", destino.name)
+        return _baixar_e_gravar(caminho, destino)
     return bruto
+
+
+def _ler_e_interpretar(caminho, cache, interpretar):
+    """interpretar(bytes do arquivo); se o do cache estiver corrompido, baixa de novo uma vez."""
+    destino = Path(cache) / caminho.rsplit("/", 1)[-1]
+    existia = destino.exists()
+    bruto = _ler_cache(caminho, cache)
+    try:
+        return interpretar(bruto)
+    except Exception:
+        if not existia:
+            raise
+    _PROGRESSO.info("Arquivo do cache corrompido: %s", destino.name)
+    return interpretar(_baixar_e_gravar(caminho, destino))
+
+
+def _cadastro(cache):
+    """Cadastro de municípios (CADMUN) lido do cache ou do DATASUS."""
+    return _ler_e_interpretar(CAMINHO_CADMUN, cache, lambda b: ler_cadmun(conferir_dbf(b)))
 
 
 # Cache agregado: em vez de guardar o arquivo bruto do DATASUS (dezenas de
 # megabytes por UF e ano), guarda só as contagens já somadas, comprimidas.
 # Os resultados são idênticos aos calculados a partir do arquivo bruto.
-VERSAO_AGREGADO = 1
+# 2: códigos de idade inválidos deixaram de contar como menores de 1 ano.
+# 3: o agregado leva o SHA-256 do próprio conteúdo e do arquivo de origem.
+VERSAO_AGREGADO = 4
 TAMANHO_CAUSA_AGREGADO = 4
 
 
@@ -92,42 +217,56 @@ def _arquivo_agregado(caminho, cache):
     return Path(cache) / "agregado" / ("%s.v%d.json.gz" % (nome, VERSAO_AGREGADO))
 
 
+def _assinatura(dados):
+    texto = json.dumps({k: v for k, v in dados.items() if k != "sha256"},
+                       sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
 def _gravar_agregado(destino, dados):
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    temporario = destino.with_name(destino.name + ".tmp")
-    with gzip.open(temporario, "wt", encoding="utf-8") as arquivo:
-        json.dump(dados, arquivo, separators=(",", ":"))
-    os.replace(temporario, destino)
+    dados = dict(dados, gravado_em=date.today().isoformat())
+    dados["sha256"] = _assinatura(json.loads(json.dumps(dados)))
+    texto = json.dumps(dados, separators=(",", ":"))
+    gravar_atomico(destino, gzip.compress(texto.encode("utf-8")))
+    _marcar_atualizado(destino)
 
 
 def _ler_agregado(origem):
-    """Lê um arquivo agregado; devolve None se ele faltar ou estiver corrompido."""
-    if not origem.exists():
+    """Lê um arquivo agregado; None se faltar, não conferir ou se for para atualizar."""
+    if _pedir_atualizacao(origem) or not origem.exists():
         return None
     try:
         with gzip.open(origem, "rt", encoding="utf-8") as arquivo:
             dados = json.load(arquivo)
-    except (OSError, EOFError, ValueError):
+    except (OSError, EOFError, ValueError, zlib.error):
         return None
     if not isinstance(dados, dict) or dados.get("versao") != VERSAO_AGREGADO:
         return None
-    return dados
+    if dados.get("sha256") != _assinatura(dados):
+        _PROGRESSO.info("Arquivo do cache alterado: %s", origem.name)
+        return None
+    return {k: v for k, v in dados.items() if k not in ("sha256", "gravado_em")}
 
 
-def _bruto_temporario(caminho, cache):
-    """Lê o arquivo bruto e diz se ele já estava no cache antes desta leitura."""
-    destino = Path(cache) / caminho.rsplit("/", 1)[-1]
-    existia = destino.exists()
-    return _ler_cache(caminho, cache), destino, existia
+def _origem_confere(dados, caminho, cache):
+    """False se há no cache um bruto diferente daquele que gerou o agregado."""
+    try:
+        bruto = (Path(cache) / caminho.rsplit("/", 1)[-1]).read_bytes()
+    except OSError:
+        return True  # o bruto foi apagado depois de lido, que é o normal
+    return dados.get("origem") == _resumo(bruto)
 
 
-def _descartar_bruto(destino, existia):
+
+def _descartar_bruto(caminho, cache, existia):
     """Apaga o bruto baixado agora; arquivos que já estavam no cache ficam."""
     if not existia:
-        try:
-            destino.unlink()
-        except FileNotFoundError:
-            pass
+        destino = Path(cache) / caminho.rsplit("/", 1)[-1]
+        for arquivo in (destino, _registro_de(destino)):
+            try:
+                arquivo.unlink()
+            except OSError:
+                pass  # outra execução já apagou ou ainda está lendo
 
 
 def _contagens_sim(caminho, cache):
@@ -138,39 +277,64 @@ def _contagens_sim(caminho, cache):
     """
     agregado = _arquivo_agregado(caminho, cache)
     dados = _ler_agregado(agregado)
-    if dados is None:
-        bruto, destino, existia = _bruto_temporario(caminho, cache)
-        dbf = dbc_para_dbf(bruto)
-        try:
-            contagens, ignorados = contar_obitos(dbf, preservar_causa=True,
-                                                 tamanho_causa=TAMANHO_CAUSA_AGREGADO)
-            tem_causa = True
-        except ValueError as erro:
-            if "CAUSABAS" not in str(erro):
-                raise
-            simples, ignorados = contar_obitos(dbf)
-            contagens = {chave + ("",): n for chave, n in simples.items()}
-            tem_causa = False
+    if dados is None or not _origem_confere(dados, caminho, cache):
+        existia = (Path(cache) / caminho.rsplit("/", 1)[-1]).exists()
+
+        origem = {}
+
+        extras = {}
+
+        def interpretar(bruto):
+            origem.update(_resumo(bruto))
+            dbf = conferir_dbf(dbc_para_dbf(bruto))
+            somas, presentes = contar_perfil(dbf)
+            extras["perfil"] = [list(chave) + [n] for chave, n in sorted(somas.items())]
+            extras["campos"] = presentes
+            try:
+                contagens, ignorados = contar_obitos(dbf, preservar_causa=True,
+                                                     tamanho_causa=TAMANHO_CAUSA_AGREGADO)
+                return contagens, ignorados, True
+            except ValueError as erro:
+                if "CAUSABAS" not in str(erro):
+                    raise
+                simples, ignorados = contar_obitos(dbf)
+                return {chave + ("",): n for chave, n in simples.items()}, ignorados, False
+
+        contagens, ignorados, tem_causa = _ler_e_interpretar(caminho, cache, interpretar)
         dados = {"versao": VERSAO_AGREGADO, "tem_causa": tem_causa,
-                 "ignorados": ignorados,
+                 "origem": origem, "ignorados": ignorados,
                  "contagens": [[m, s, g, c, n] for (m, s, g, c), n in sorted(contagens.items())]}
+        dados.update(extras)
         _gravar_agregado(agregado, dados)
-        _descartar_bruto(destino, existia)
+        _descartar_bruto(caminho, cache, existia)
     contagens = {(m, s, g, c): n for m, s, g, c, n in dados["contagens"]}
     return contagens, dict(dados["ignorados"]), dados["tem_causa"]
+
+
+def _perfil_sim(caminho, cache):
+    """Somas dos campos da ficha de um arquivo do SIM: (somas, campos presentes)."""
+    _contagens_sim(caminho, cache)  # grava o agregado, se preciso
+    dados = _ler_agregado(_arquivo_agregado(caminho, cache))
+    return {(m, c, e, v): n for m, c, e, v, n in dados["perfil"]}, dados["campos"]
 
 
 def _populacao_do_ano(caminho, cache):
     """População do POPSVS por (município, sexo), lida do cache agregado."""
     agregado = _arquivo_agregado(caminho, cache)
     dados = _ler_agregado(agregado)
-    if dados is None:
-        bruto, destino, existia = _bruto_temporario(caminho, cache)
-        populacao = ler_populacao(bruto)
-        dados = {"versao": VERSAO_AGREGADO,
+    if dados is None or not _origem_confere(dados, caminho, cache):
+        existia = (Path(cache) / caminho.rsplit("/", 1)[-1]).exists()
+        origem = {}
+
+        def interpretar_populacao(bruto):
+            origem.update(_resumo(bruto))
+            return ler_populacao(bruto)
+
+        populacao = _ler_e_interpretar(caminho, cache, interpretar_populacao)
+        dados = {"versao": VERSAO_AGREGADO, "origem": origem,
                  "populacao": [[m, s, grupos] for (m, s), grupos in sorted(populacao.items())]}
         _gravar_agregado(agregado, dados)
-        _descartar_bruto(destino, existia)
+        _descartar_bruto(caminho, cache, existia)
     return {(m, s): list(grupos) for m, s, grupos in dados["populacao"]}
 
 
@@ -183,7 +347,7 @@ def _pasta_cache(pasta_cache):
 
 def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=None,
                         periodos_incompletos="excluir", simulacoes=SIMULACOES,
-                        retornar_metadados=False):
+                        retornar_metadados=False, reducao=None, atualizar=False):
     """Baixa dados públicos e devolve indicadores agregados em linhas CSV.
 
     nivel: "municipio", "microrregiao", "regiao_saude", "uf" ou "brasil".
@@ -205,6 +369,13 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     (tábua com a causa eliminada: taxa total menos taxa da causa, nunca
     abaixo de zero) e ganho_e0 (e0 sem a causa menos e0 total), com
     intervalos de 95%. Sem causa, nada muda.
+
+    reducao (0 a 1, exige causa) calcula um cenário com essa fração dos
+    óbitos da causa a menos, nas colunas e0_cenario e ganho_e0_cenario. É um
+    cenário matemático, não uma previsão.
+
+    atualizar=True baixa de novo os arquivos usados em vez de confiar no
+    cache (para outras funções, use o bloco "with atualizando():").
 
     sexo="0" soma os dois sexos e devolve uma linha por território com
     sexo "0" (ambos); None continua devolvendo uma linha por sexo.
@@ -238,15 +409,24 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
     filtro_sexo = None if sexo in (None, "0") else sexo
     if causa is not None:
         validar_causa(causa)
+    if reducao is not None:
+        if causa is None:
+            raise ValueError("a redução precisa de uma causa (opção --causa)")
+        if not 0 <= reducao <= 1:
+            raise ValueError("a redução deve estar entre 0% e 100%")
     validar_periodos_incompletos(periodos_incompletos)
     simulacoes = validar_simulacoes(simulacoes)
     lista_anos = _anos(anos)
     if not lista_anos or any(a < 1979 or a > 2100 for a in lista_anos):
         raise ValueError("faixa de anos inválida")
     cache = _pasta_cache(pasta_cache)
+    if atualizar:
+        with atualizando():
+            return expectativa_de_vida(
+                ufs, lista_anos, nivel, sexo, cache, causa, periodos_incompletos, simulacoes,
+                retornar_metadados, reducao)
 
-    cadastro_dbf = _ler_cache(CAMINHO_CADMUN, cache)
-    cadastro = ler_cadmun(cadastro_dbf)
+    cadastro = _cadastro(cache)
     codigos_uf = {COD_UF[uf] for uf in ufs}
     municipios = {mun for mun, item in cadastro.items() if item.get("uf") in codigos_uf}
 
@@ -303,7 +483,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
         warnings.filterwarnings("ignore", message="períodos incompletos", category=UserWarning)
         linhas = agregar(contagens, populacao, cadastro, nivel, contagens_causa,
                          ambos_sexos=(sexo == "0"), periodos_incompletos=periodos_incompletos,
-                         simulacoes=simulacoes)
+                         simulacoes=simulacoes, reducao=reducao)
     incompletos = periodos_incompletos_dos_anos(lista_anos)
     if incompletos and periodos_incompletos == "excluir":
         warnings.warn(
@@ -312,7 +492,7 @@ def expectativa_de_vida(ufs, anos, nivel, sexo=None, pasta_cache=None, causa=Non
                         for nome, _, faltam in incompletos)
             + ". Peça todos os anos do período ou use periodos_incompletos='incluir'.",
             UserWarning, stacklevel=2)
-    linhas = suprimir(linhas)
+    linhas = _esvaziar_implausiveis(suprimir(linhas))
     if causa is not None:
         for linha in linhas:
             linha["causa"] = causa

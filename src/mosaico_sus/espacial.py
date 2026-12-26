@@ -17,10 +17,14 @@ Classes do LISA, como em Soares Filho et al. (2020): 0 não significante,
 
 import csv
 import json
+import logging
 import math
 import random
 import time
 import urllib.request
+
+from .datasus import ErroDownload
+
 
 URL_MALHA = ("https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR"
              "?formato=application/json&intrarregiao=microrregiao&qualidade=minima")
@@ -34,6 +38,7 @@ CLASSES = {0: "nao_significante", 1: "alto-alto", 2: "baixo-baixo",
 def baixar_malha(timeout=300, tentativas=4, espera_base=5):
     """Baixa a malha de microrregiões do Brasil (TopoJSON) da API do IBGE."""
     ultimo_erro = None
+    logging.getLogger("mosaico_sus.progresso").info("Baixando a malha do IBGE...")
     for tentativa in range(1, tentativas + 1):
         try:
             with urllib.request.urlopen(URL_MALHA, timeout=timeout) as resposta:
@@ -42,7 +47,7 @@ def baixar_malha(timeout=300, tentativas=4, espera_base=5):
             ultimo_erro = erro
             if tentativa < tentativas:
                 time.sleep(espera_base * tentativa)
-    raise RuntimeError("Falha ao baixar a malha do IBGE após %d tentativas: %s"
+    raise ErroDownload("Falha ao baixar a malha do IBGE após %d tentativas: %s"
                        % (tentativas, ultimo_erro)) from ultimo_erro
 
 
@@ -120,7 +125,7 @@ def vizinhos_microrregioes(pasta_cache=None, contiguidade="rainha"):
 def _preparar(valores, vizinhos):
     """Mantém unidades com valor e com pelo menos um vizinho com valor."""
     com_valor = {str(k): float(v) for k, v in valores.items()
-                 if v is not None and v == v}
+                 if v is not None and math.isfinite(float(v))}
     viz = {k: sorted(n for n in vizinhos.get(k, ()) if n in com_valor and n != k)
            for k in com_valor}
     unidades = sorted(k for k in com_valor if viz[k])
@@ -285,13 +290,21 @@ def main(argv=None):
     parser.add_argument("--cache", default=None, help="Pasta de cache (malha do IBGE)")
     parser.add_argument("--contiguidade", choices=("rainha", "torre"), default="rainha")
     parser.add_argument("--permutacoes", type=int, default=PERMUTACOES)
+    parser.add_argument("--atualizar", action="store_true",
+                        help="Baixa a malha de novo, em vez de usar a do cache")
     args = parser.parse_args(argv)
-    for g in analisar_csv(args.entrada, args.campo, args.saida, args.cache,
-                          args.contiguidade, args.permutacoes):
+    from .expectativa import atualizando
+
+    with atualizando(args.atualizar):
+        globais = analisar_csv(args.entrada, args.campo, args.saida, args.cache,
+                               args.contiguidade, args.permutacoes)
+    for g in globais:
         print("periodo %s sexo %s causa %s: I de Moran = %.4f (p = %.4f, n = %d)"
               % (g["periodo"], g["sexo"], g["causa"] or "-", g["I"], g["p_permutacao"], g["n"]))
     print("Arquivo gravado: " + args.saida)
 
 
 if __name__ == "__main__":
-    main()
+    from .erros import executar
+
+    executar(main)

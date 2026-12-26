@@ -4,6 +4,7 @@ import warnings
 from collections import defaultdict
 
 from .idades import NG
+from .plausibilidade import DIFERENCA_MAXIMA, LIMITE_HOMENS, LIMITE_MULHERES
 from .regioes import avisar_sem_regiao, regiao_do_municipio
 from .tabua import tabua_de_vida
 from .incerteza import intervalo_causa, intervalo_e0
@@ -17,15 +18,20 @@ PERIODOS = {
     "2022-2024": (2022, 2023, 2024),
 }
 LIMITE_INSTAVEL = 100
+# Intervalo de 95% de e0 mais largo que isto (em anos), ou sem intervalo, também
+# marca a linha como instável. É uma convenção do pacote, não um padrão validado.
+LARGURA_INSTAVEL = 5.0
 SIMULACOES = 200
 SEMENTE = 20261124
-# Com menos de 20 simulações válidas, intervalo_95 devolve NaN.
+# Com menos de 20 simulações o intervalo não é calculado.
 MINIMO_SIMULACOES = 20
 PERIODOS_INCOMPLETOS = ("excluir", "incluir")
 CAMPOS_CAUSA = (
     "e0_sem_causa", "ganho_e0", "e0_sem_causa_ic_inf", "e0_sem_causa_ic_sup",
     "ganho_e0_ic_inf", "ganho_e0_ic_sup",
 )
+CAMPOS_CENARIO = {campo: campo.replace("e0_sem_causa", "e0_cenario")
+                  .replace("ganho_e0", "ganho_e0_cenario") for campo in CAMPOS_CAUSA}
 
 
 def _somar(destino, origem):
@@ -176,8 +182,42 @@ def _juntar_sexos(dados):
     return junto
 
 
+def _esvaziar_implausiveis(linhas):
+    """Apaga a esperança de vida que é ao mesmo tempo instável e implausível.
+
+    Os limites são os de plausibilidade.py; a linha ganha
+    suprimido_por="implausivel".
+    """
+    marcadas = set()
+    pares = {}
+    for i, l in enumerate(linhas):
+        if l.get("e0") is None:
+            continue
+        sexo = l["sexo"]
+        limite = {"1": LIMITE_HOMENS, "2": LIMITE_MULHERES}.get(
+            sexo, (LIMITE_HOMENS + LIMITE_MULHERES) / 2)
+        if l["e0"] > limite:
+            marcadas.add(i)
+        pares.setdefault((l["codigo"], l["periodo"]), {})[sexo] = i
+    for par in pares.values():
+        if "1" in par and "2" in par:
+            diferenca = linhas[par["2"]]["e0"] - linhas[par["1"]]["e0"]
+            if diferenca < 0 or diferenca > DIFERENCA_MAXIMA:
+                marcadas.update((par["1"], par["2"]))
+    for i in marcadas:
+        l = linhas[i]
+        if not l["instavel"]:
+            continue
+        for campo in ("e0", "e0_80", "e15", "e40", "e60", "e0_ic_inf", "e0_ic_sup",
+                      "e0_cenario", "ganho_e0_cenario") + CAMPOS_CAUSA:
+            if campo in l:
+                l[campo] = None
+        l["suprimido_por"] = "implausivel"
+    return linhas
+
+
 def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sexos=False,
-            periodos_incompletos="excluir", simulacoes=SIMULACOES):
+            periodos_incompletos="excluir", simulacoes=SIMULACOES, reducao=None):
     """Agrega óbitos e população por território e período e calcula indicadores.
 
     contagens aceita chaves (município, sexo, grupo) ou
@@ -200,6 +240,10 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
     sem aviso: a escolha é explícita e cada linha traz periodo_completo.
     Em ambos os casos, linhas com dados anuais trazem anos_periodo (anos
     efetivamente somados) e periodo_completo.
+
+    reducao (0 a 1, só com contagens_causa) troca a causa eliminada por um
+    cenário de redução parcial; as colunas passam a ser reducao_percentual,
+    e0_cenario e ganho_e0_cenario (com os intervalos).
 
     simulacoes é o número de sorteios de Poisson dos intervalos de 95%
     (padrão SIMULACOES = 200, com semente fixa SEMENTE).
@@ -269,9 +313,14 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
                 if ic is not None:
                     linha["e0_ic_inf"] = ic["inferior"]
                     linha["e0_ic_sup"] = ic["superior"]
+                    largura = (None if ic["superior"] is None
+                               else ic["superior"] - ic["inferior"])
+                    if largura is None or largura > LARGURA_INSTAVEL:
+                        linha["instavel"] = True
                 if contagens_causa is not None:
                     sc = intervalo_causa(c_unidade[(unidade, sexo)], d, py, sexo,
-                                         simulacoes=simulacoes, semente=SEMENTE)
+                                         simulacoes=simulacoes, semente=SEMENTE,
+                                         reducao=1.0 if reducao is None else reducao)
                     for campo in CAMPOS_CAUSA:
                         linha[campo] = sc[campo] if sc is not None else None
             else:
@@ -282,5 +331,10 @@ def agregar(contagens, populacao, cadmun, nivel, contagens_causa=None, ambos_sex
                 if contagens_causa is not None:
                     for campo in CAMPOS_CAUSA:
                         linha[campo] = None
+            if reducao is not None and contagens_causa is not None:
+                # Redução parcial não é "sem a causa": as colunas mudam de nome.
+                linha["reducao_percentual"] = round(100 * reducao, 6)
+                for campo in CAMPOS_CAUSA:
+                    linha[CAMPOS_CENARIO[campo]] = linha.pop(campo)
             resultado.append(linha)
     return resultado

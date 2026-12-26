@@ -199,8 +199,9 @@ def test_intervalo_da_causa_descarta_sorteios_sem_tabua_ou_com_e0_nao_numerico(m
     total = [int(t) for t in TOTAL]
     causa = [t // 5 for t in total]
     r = incerteza.intervalo_causa(causa, total, PY, "1", simulacoes=200)
-    assert r is not None and all(math.isfinite(r[k]) for k in r)
-    assert r["ganho_e0_ic_inf"] <= r["ganho_e0"] + 0.5 and r["ganho_e0_ic_sup"] >= r["ganho_e0"] - 0.5
+    # Muito mais de 2,5% dos sorteios sem valor: há estimativa pontual, sem intervalo.
+    assert math.isfinite(r["e0_sem_causa"]) and math.isfinite(r["ganho_e0"])
+    assert r["ganho_e0_ic_inf"] is None and r["ganho_e0_ic_sup"] is None
 
 
 def test_intervalo_da_causa_sem_tabua_pontual_devolve_none():

@@ -100,14 +100,14 @@ def _tabua_referencia(D, PY, sexo, INICIO=INICIO, LARG=LARG):
         T[i] = T[i + 1] + L[i]
 
     def e(i):
-        return T[i] / l[i] if l[i] > 0 else float("nan")
+        return T[i] / l[i] if l[i] > 0 else None  # ninguém chega à idade
 
     i15, i40, i60 = INICIO.index(15), INICIO.index(40), INICIO.index(60)
     return {
         "e0_80": sum(L[:INICIO.index(80)]) / l[0],
         "q0": q[0],
         "q1_4": q[1],
-        "q15_60": 1.0 - l[INICIO.index(60)] / l[i15],
+        "q15_60": 1.0 - l[i60] / l[i15] if l[i15] > 0 else None,
         "e0": e(0), "e15": e(i15), "e40": e(i40), "e60": e(i60),
         "l": l, "L": L, "T": T,
     }

@@ -25,9 +25,10 @@ mil e acima de 100 mil habitantes, como em Soares Filho et al.).
 
 import math
 import warnings
+from numbers import Real
 
 from .causas import filtrar_por_causa, validar_causa
-from .datasus import CAMINHO_CADMUN, CAMINHO_POP, CAMINHO_SIM, ler_cadmun
+from .datasus import CAMINHO_POP, CAMINHO_SIM
 from .idades import NG
 from .regioes import avisar_sem_regiao
 from .privacidade import MINIMO_OBITOS, MINIMO_POPULACAO
@@ -87,14 +88,29 @@ def limites_poisson(observado):
     return inferior, superior
 
 
+def validar_pesos(pesos, faixas=NG):
+    """Lista de pesos da população padrão: finitos, não negativos, com soma positiva."""
+    lista = list(pesos)
+    if (len(lista) != faixas
+            or not all(isinstance(p, Real) and math.isfinite(p) and p >= 0 for p in lista)
+            or sum(lista) <= 0):
+        raise ValueError("população padrão inválida: informe %d pesos finitos, não negativos "
+                         "e com soma maior que zero" % faixas)
+    return lista
+
+
 def padronizar(obitos, pessoas, pesos):
     """Taxa padronizada pelo método direto (por 100 mil) e intervalo de Dobson.
 
     obitos e pessoas são listas por faixa etária; pesos é a população padrão
-    (qualquer escala). Faixas sem pessoas-ano entram com taxa zero. Devolve
-    (taxa, inferior, superior); inferior e superior são None sem óbitos
+    (qualquer escala). Devolve (taxa, inferior, superior). Se uma faixa com
+    peso não tem pessoas-ano, a taxa dela não existe e o resultado é
+    (None, None, None), nunca zero. inferior e superior são None sem óbitos
     observáveis na fórmula de Dobson (variância zero).
     """
+    pesos = validar_pesos(pesos, len(obitos))
+    if any(p > 0 and not pessoas[g] > 0 for g, p in enumerate(pesos)):
+        return None, None, None
     total_peso = float(sum(pesos))
     w = [p / total_peso for p in pesos]
     taxa, variancia = 0.0, 0.0
@@ -165,10 +181,8 @@ def taxa_por_causa(ufs, anos, nivel, causa, sexo=None, pasta_cache=None,
     if not lista_anos or any(a < 1996 or a > 2100 for a in lista_anos):
         raise ValueError("faixa de anos inválida (o SIM com CID-10 começa em 1996)")
     cache = exp._pasta_cache(pasta_cache)
-    pesos = list(padrao) if padrao is not None else populacao_padrao(cache)
-    if len(pesos) != NG or any(p < 0 for p in pesos) or sum(pesos) <= 0:
-        raise ValueError("padrao deve ter %d pesos não negativos" % NG)
-    cadastro = ler_cadmun(exp._ler_cache(CAMINHO_CADMUN, cache))
+    pesos = validar_pesos(padrao if padrao is not None else populacao_padrao(cache))
+    cadastro = exp._cadastro(cache)
     codigos_uf = {exp.COD_UF[uf] for uf in ufs}
     municipios = {m for m, item in cadastro.items() if item.get("uf") in codigos_uf}
     periodos, incompletos = _periodos_disponiveis(lista_anos, True, periodos_incompletos)

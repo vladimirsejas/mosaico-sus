@@ -113,7 +113,7 @@ def test_analisar_csv(monkeypatch, tmp_path):
         espacial.analisar_csv(str(entrada), "nao_existe", str(saida), pasta_cache=tmp_path)
 
 
-@pytest.mark.rede
+@pytest.mark.rede("servicodados.ibge.gov.br")
 def test_malha_real_das_microrregioes():
     viz = espacial.vizinhos_microrregioes()
     assert 550 <= len(viz) <= 560                    # 558 microrregiões

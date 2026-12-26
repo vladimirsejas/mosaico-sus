@@ -13,9 +13,15 @@ from .evitaveis import mortes_evitaveis
 from .qualidade import qualidade_do_registro
 from .relatorio import relatorio
 from .taxas import taxa_por_causa
+from .tendencias import tendencias
 
 
 def main(argv=None):
+    with atualizando(False):
+        _main(argv)
+
+
+def _main(argv):
     parser = argparse.ArgumentParser(description="Calcula indicadores territoriais de expectativa de vida.")
     parser.add_argument("--uf", nargs="+", required=True, help="Sigla ou siglas de UF; BR pede as 27")
     parser.add_argument("--anos", default=None, help="Faixa, por exemplo 2015-2019")
@@ -71,6 +77,8 @@ def main(argv=None):
     parser.add_argument("--territorio", default=None,
                         help="Código ou nome do território do --relatorio (nas UFs, o código ou a sigla)")
     args = parser.parse_args(argv)
+    if args.atualizar:
+        _ligar_atualizacao()
     if any(uf.upper() == "BR" for uf in args.uf):
         if len(args.uf) > 1:
             parser.error("--uf BR já inclui todas as UFs; não junte outras siglas")
@@ -170,6 +178,8 @@ def main(argv=None):
         opcoes["pasta_cache"] = args.cache
     if args.causa is not None:
         opcoes["causa"] = args.causa
+    if args.reducao is not None:
+        opcoes["reducao"] = args.reducao / 100
     if args.incluir_periodos_incompletos:
         opcoes["periodos_incompletos"] = "incluir"
     if args.simulacoes is not None:
@@ -186,6 +196,15 @@ def main(argv=None):
     _gravar(linhas, args)
 
 
+def _gravar_tabela(linhas, caminho):
+    campos = list(dict.fromkeys(chave for linha in linhas for chave in linha))
+    with open(caminho, "w", newline="", encoding="utf-8") as arquivo:
+        escritor = csv.DictWriter(arquivo, fieldnames=campos, extrasaction="ignore", delimiter=";")
+        escritor.writeheader()
+        escritor.writerows(linhas)
+    print("Arquivo gravado: " + caminho)
+
+
 def _gravar(linhas, args):
     if not linhas:
         mensagem = "Nenhum resultado calculável para os filtros informados."
@@ -193,16 +212,13 @@ def _gravar(linhas, args):
             mensagem += (" Se os anos pedidos não completam nenhum período (por exemplo, um único ano),"
                          " use --incluir-periodos-incompletos.")
         raise SystemExit(mensagem)
-    campos = list(dict.fromkeys(chave for linha in linhas for chave in linha))
-    with open(args.saida, "w", newline="", encoding="utf-8") as arquivo:
-        escritor = csv.DictWriter(arquivo, fieldnames=campos, extrasaction="ignore", delimiter=";")
-        escritor.writeheader()
-        escritor.writerows(linhas)
-    print("Arquivo gravado: " + args.saida)
+    _gravar_tabela(linhas, args.saida)
     if args.json is not None:
         exportar_json(linhas, args.json)
         print("Arquivo gravado: " + args.json)
 
 
 if __name__ == "__main__":
-    main()
+    from .erros import executar
+
+    executar(main)
